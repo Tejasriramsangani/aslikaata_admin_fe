@@ -5,27 +5,18 @@ import React, { useState, useEffect, useMemo } from 'react';
 import {
   Users,
   UserPlus,
-  Shield,
   ShieldCheck,
   CheckCircle2,
-  XCircle,
   Search,
-  Filter,
   Trash2,
   RefreshCw,
   Building2,
-  Truck,
-  Coins,
-  Scale,
-  Sparkles,
   Lock,
   Mail,
   Phone,
   User,
   X,
   AlertCircle,
-  ChevronDown,
-  Layers,
 } from 'lucide-react';
 import { adminApiClient } from '../../lib/api-client';
 import { AdminRole, useAdminAuth } from '../../context/AdminAuthContext';
@@ -39,6 +30,23 @@ export interface SystemUserRecord {
   role: AdminRole;
   assignedDivision: string;
   status: 'ACTIVE' | 'SUSPENDED';
+  createdAt?: string;
+  serviceLocationId?: string | null;
+  productAnalyticsRead?: boolean;
+}
+
+interface AdminUserApiRecord {
+  _id?: string;
+  id?: string;
+  userId?: string;
+  name?: string;
+  email?: string;
+  mobile?: string;
+  role: AdminRole;
+  assignedDivision?: string | { name?: string };
+  serviceLocationId?: string | null;
+  productAnalyticsRead?: boolean;
+  status?: 'ACTIVE' | 'SUSPENDED';
   createdAt?: string;
 }
 
@@ -63,6 +71,13 @@ const ROLE_DEFINITIONS: Record<
       'Users & Staff Role Administration',
       'All screens and all data',
     ],
+  },
+  ADMIN: {
+    label: 'Admin',
+    badgeBg: 'bg-emerald-100 border-emerald-300',
+    badgeText: 'text-emerald-800',
+    description: 'Administrative access granted per resource and Service Location.',
+    permissions: ['Product analytics only when explicitly granted by a Super Admin'],
   },
   YARD_MANAGER: {
     label: 'Yard Manager',
@@ -137,18 +152,20 @@ export const UserManagementScreen: React.FC = () => {
     setLoading(true);
     try {
       const [res, divisionRes] = await Promise.all([
-        adminApiClient.get('/admin/users'),
-        adminApiClient.get('/admin/divisions'),
+        adminApiClient.get<AdminUserApiRecord[]>('/admin/users'),
+        adminApiClient.get<Array<{ name?: string }>>('/admin/divisions'),
       ]);
       if (res.success && Array.isArray(res.data)) {
-        setUsers(res.data.map((user: any) => ({
-          id: user._id || user.id,
+        setUsers(res.data.map((user) => ({
+          id: user._id || user.id || '',
           userId: user.userId,
           name: user.name || '—',
           email: user.email || '—',
           mobile: user.mobile || '—',
           role: user.role,
-          assignedDivision: user.assignedDivision?.name || user.assignedDivision || '—',
+          assignedDivision: typeof user.assignedDivision === 'string' ? user.assignedDivision : user.assignedDivision?.name || '—',
+          serviceLocationId: user.serviceLocationId || null,
+          productAnalyticsRead: user.productAnalyticsRead === true,
           status: user.status || 'ACTIVE',
           createdAt: user.createdAt,
         })));
@@ -157,22 +174,22 @@ export const UserManagementScreen: React.FC = () => {
         setActionNotice({ type: 'error', message: res.error || 'Failed to load users.' });
       }
       if (divisionRes.success && Array.isArray(divisionRes.data)) {
-        const names = divisionRes.data.map((d: any) => d.name).filter(Boolean);
+        const names = divisionRes.data.map((division: { name?: string }) => division.name).filter((name): name is string => Boolean(name));
         setDivisionOptions(names);
         if (names[0]) setFormData((current) => ({ ...current, assignedDivision: names[0] }));
       } else {
         setDivisionOptions(DIVISIONS_LIST);
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       setUsers([]);
-      setActionNotice({ type: 'error', message: err.message || 'Failed to load users.' });
+      setActionNotice({ type: 'error', message: err instanceof Error ? err.message : 'Failed to load users.' });
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
-    loadUsers();
+    void Promise.resolve().then(() => loadUsers());
   }, []);
 
   const filteredUsers = useMemo(() => {
@@ -214,10 +231,10 @@ export const UserManagementScreen: React.FC = () => {
           message: res.error || 'Failed to create user. Please check if email or mobile already exists.',
         });
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       setActionNotice({
         type: 'error',
-        message: err.message || 'Error communicating with backend.',
+        message: err instanceof Error ? err.message : 'Error communicating with backend.',
       });
     } finally {
       setIsSubmitting(false);
@@ -242,15 +259,28 @@ export const UserManagementScreen: React.FC = () => {
           message: res.error || 'Failed to remove user',
         });
       }
-    } catch (err: any) {
-      setActionNotice({ type: 'error', message: err.message || 'Network error' });
+    } catch (err: unknown) {
+      setActionNotice({ type: 'error', message: err instanceof Error ? err.message : 'Network error' });
     }
+  };
+
+  const handleProductAnalyticsGrant = async (user: SystemUserRecord) => {
+    const enabled = !user.productAnalyticsRead;
+    if (!window.confirm(`${enabled ? 'Grant' : 'Revoke'} product analytics access for ${user.name}? This is limited to ${user.assignedDivision}.`)) return;
+    setActionNotice(null);
+    const response = await adminApiClient.patch(`/admin/users/${user.id}/product-analytics-access`, { enabled });
+    if (!response.success) {
+      setActionNotice({ type: 'error', message: response.error || 'Could not update analytics permission.' });
+      return;
+    }
+    setActionNotice({ type: 'success', message: `Product analytics permission ${enabled ? 'granted' : 'revoked'} for ${user.name}.` });
+    await loadUsers();
   };
 
   return (
     <div className="space-y-6">
       {/* 1. Header Banner & Action Bar */}
-      <div className="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+      <div className="bg-white rounded-md p-4 md:p-5 border border-border shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2.5">
             <span className="p-2 rounded-xl bg-emerald-50 text-brand border border-emerald-200">
@@ -277,7 +307,7 @@ export const UserManagementScreen: React.FC = () => {
 
           <Button
             onClick={() => setIsModalOpen(true)}
-            className="px-4 py-2.5 rounded-xl bg-brand hover:bg-[var(--brand-hover)] text-white text-xs font-bold uppercase tracking-wider flex items-center gap-2 shadow-md  transition-all cursor-pointer"
+            className="px-4 py-2.5 rounded-xl bg-brand hover:bg-[var(--brand-hover)] text-white text-xs font-bold uppercase tracking-wider flex items-center gap-2 shadow-sm  transition-all cursor-pointer"
           >
             <UserPlus className="w-4 h-4" />
             <span>Create New User</span>
@@ -288,7 +318,7 @@ export const UserManagementScreen: React.FC = () => {
       {/* Action Notification Alert */}
       {actionNotice && (
         <div
-          className={`p-4 rounded-2xl border text-xs font-bold flex items-center justify-between animate-in fade-in duration-200 ${
+          className={`p-4 rounded-md border text-xs font-bold flex items-center justify-between animate-in fade-in duration-200 ${
             actionNotice.type === 'success'
               ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
               : 'bg-rose-50 border-rose-200 text-rose-900'
@@ -312,7 +342,7 @@ export const UserManagementScreen: React.FC = () => {
       )}
 
       {/* 2. Role Overview Stat Cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
         {(Object.keys(ROLE_DEFINITIONS) as AdminRole[]).map((rKey) => {
           const info = ROLE_DEFINITIONS[rKey];
           const count = users.filter((u) => u.role === rKey).length;
@@ -322,9 +352,9 @@ export const UserManagementScreen: React.FC = () => {
             <Button
               key={rKey}
               onClick={() => setSelectedRoleFilter(isSelected ? 'ALL' : rKey)}
-              className={`p-3.5 rounded-2xl border text-left transition-all cursor-pointer ${
+              className={`p-3.5 rounded-md border text-left transition-all cursor-pointer ${
                 isSelected
-                  ? 'bg-emerald-900 text-white border-emerald-700 shadow-md scale-[1.02]'
+                  ? 'bg-emerald-900 text-white border-emerald-700 shadow-sm scale-[1.02]'
                   : 'bg-white hover:bg-slate-50 border-slate-200/80 text-slate-800'
               }`}
             >
@@ -353,7 +383,7 @@ export const UserManagementScreen: React.FC = () => {
       </div>
 
       {/* 3. Search & Filter Bar */}
-      <div className="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-3">
+      <div className="bg-white rounded-md p-4 border border-slate-200/80 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-3">
         <div className="relative w-full sm:w-80">
           <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <input aria-label="Search by name, email, or mobile..."
@@ -379,7 +409,7 @@ export const UserManagementScreen: React.FC = () => {
       </div>
 
       {/* 4. Users Data Table */}
-      <div className="bg-white rounded-3xl border border-slate-200/80 shadow-sm overflow-hidden">
+      <div className="panel overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead className="bg-slate-50/80 text-slate-500 uppercase tracking-wider font-extrabold border-b border-slate-200">
@@ -452,6 +482,14 @@ export const UserManagementScreen: React.FC = () => {
                       </td>
 
                       <td className="py-3.5 px-4 text-right">
+                        {(admin?.role === 'SUPER_ADMIN' && ['ADMIN', 'ACCOUNTANT'].includes(u.role)) && (
+                          <div className="flex flex-col items-end gap-1">
+                            <span className="text-[10px] text-slate-500">Analytics: {u.productAnalyticsRead ? 'Granted' : 'Not granted'}</span>
+                            <Button onClick={() => void handleProductAnalyticsGrant(u)} disabled={!u.serviceLocationId || u.status !== 'ACTIVE'} className="text-[10px] underline text-emerald-800 disabled:text-slate-400">
+                              {u.productAnalyticsRead ? 'Revoke access' : 'Grant access'}
+                            </Button>
+                          </div>
+                        )}
                         {u.email !== 'admin@aslikaata.com' ? (
                           <Button aria-label="Remove User"
                             onClick={() => handleDeleteUser(u.id, u.name)}
@@ -478,7 +516,7 @@ export const UserManagementScreen: React.FC = () => {
       {/* 5. Create User Modal Dialog */}
       {isModalOpen && (
         <div className="fixed inset-0 z-50 bg-slate-950/60  flex items-center justify-center p-4 overflow-y-auto">
-          <DialogSurface onClose={() => setIsModalOpen(false)} label="Create Staff User" className="bg-white rounded-3xl shadow-2xl border border-slate-200 max-w-2xl w-full p-6 sm:p-8 space-y-6 animate-in fade-in zoom-in-95 duration-200">
+          <DialogSurface onClose={() => setIsModalOpen(false)} label="Create Staff User" className="bg-white rounded-md shadow-sm border border-slate-200 max-w-2xl w-full p-6 sm:p-8 space-y-6 animate-in fade-in zoom-in-95 duration-200">
             <div className="flex items-center justify-between border-b border-slate-100 pb-4">
               <div className="flex items-center gap-2.5">
                 <div className="p-2 rounded-xl bg-emerald-50 text-brand border border-emerald-200">
@@ -613,7 +651,7 @@ export const UserManagementScreen: React.FC = () => {
               </div>
 
               {/* Dynamic Role Permissions Matrix Preview */}
-              <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-2.5">
+              <div className="p-4 rounded-md bg-slate-50 border border-slate-200/80 space-y-2.5">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
                     <ShieldCheck className="w-4 h-4 text-emerald-800" />
@@ -647,7 +685,7 @@ export const UserManagementScreen: React.FC = () => {
                 <Button
                   type="submit"
                   disabled={isSubmitting}
-                  className="px-6 py-2.5 rounded-xl bg-brand hover:bg-[var(--brand-hover)] text-white text-xs font-bold uppercase tracking-wider shadow-md  flex items-center gap-2 cursor-pointer disabled:opacity-50"
+                  className="px-6 py-2.5 rounded-xl bg-brand hover:bg-[var(--brand-hover)] text-white text-xs font-bold uppercase tracking-wider shadow-sm  flex items-center gap-2 cursor-pointer disabled:opacity-50"
                 >
                   {isSubmitting ? (
                     <>

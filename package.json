@@ -6,7 +6,14 @@
     "dev": "next dev --webpack -p 3001",
     "build": "next build --webpack",
     "start": "next start -p 3001",
-    "lint": "eslint"
+    "dev:local": "node scripts/next-local.cjs dev --webpack -p 3001",
+    "build:local": "node scripts/next-local.cjs build --webpack",
+    "start:local": "node scripts/next-local.cjs start -p 3001",
+    "lint": "eslint",
+    "test:e2e": "npm --prefix ../aslikaata_be run e2e:seed && playwright test",
+    "test:e2e:read-only": "playwright test --grep-invert @mutation",
+    "test:e2e:ui": "playwright test --ui",
+    "test:e2e:report": "playwright show-report"
   },
   "dependencies": {
     "framer-motion": "^14.0.0",
@@ -17,6 +24,7 @@
     "socket.io-client": "^4.8.4"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.1",
     "@tailwindcss/postcss": "^4",
     "@types/node": "^20",
     "@types/react": "^19",

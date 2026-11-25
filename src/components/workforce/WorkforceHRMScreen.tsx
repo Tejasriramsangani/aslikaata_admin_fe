@@ -364,15 +364,15 @@ export const WorkforceHRMScreen: React.FC = () => {
     <div className="space-y-6 pb-20 animate-in fade-in duration-200">
       {/* Toast Notification */}
       {toastMessage && (
-        <div className="fixed top-20 right-6 z-50 bg-brand text-white px-5 py-3 rounded-2xl shadow-2xl border border-emerald-400 flex items-center gap-3 animate-in slide-in-from-top-4">
+        <div className="fixed top-20 right-6 z-50 bg-brand text-white px-5 py-3 rounded-md shadow-sm border border-emerald-400 flex items-center gap-3 animate-in slide-in-from-top-4">
           <CheckCircle2 className="w-5 h-5 text-brand shrink-0" />
           <span className="text-xs font-bold tracking-wide">{toastMessage}</span>
         </div>
       )}
 
       {/* Top Banner: Workforce Operations & Cash Control */}
-      <div className="bg-white rounded-3xl p-6 border border-slate-200/90 shadow-sm relative overflow-hidden">
-        <div className="flex flex-col xl:flex-row items-start xl:items-center justify-between gap-6 pb-6 border-b border-slate-100">
+      <div className="bg-white rounded-md p-4 md:p-5 border border-border shadow-sm relative overflow-hidden">
+        <div className="flex flex-col xl:flex-row items-start xl:items-center justify-between gap-4 pb-4 border-b border-border">
           <div className="space-y-1">
             <div className="flex items-center gap-2">
               <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-800 bg-emerald-50 px-3 py-0.5 rounded-full border border-emerald-200 flex items-center gap-1.5">
@@ -383,7 +383,7 @@ export const WorkforceHRMScreen: React.FC = () => {
                 Drivers, Pickers & Physical Currency Control
               </span>
             </div>
-            <h2 className="text-2xl md:text-2xl font-bold text-slate-900 tracking-tight">
+            <h2 className="text-xl font-bold text-slate-900 tracking-tight">
               Workforce Roster & Daily Float Reconciliation Desk
             </h2>
             <p className="text-xs text-slate-500 max-w-2xl leading-relaxed">
@@ -395,7 +395,7 @@ export const WorkforceHRMScreen: React.FC = () => {
           <div className="flex flex-wrap items-center gap-2.5 shrink-0">
             <Button
               onClick={() => setIsIssueFloatOpen(true)}
-              className="px-4 py-2.5 rounded-xl bg-brand hover:bg-[var(--brand-hover)] text-white font-bold text-xs flex items-center gap-2 shadow-lg  transition-all cursor-pointer"
+              className="px-4 py-2.5 rounded-xl bg-brand hover:bg-[var(--brand-hover)] text-white font-bold text-xs flex items-center gap-2 shadow-sm  transition-all cursor-pointer"
             >
               <Banknote className="w-4 h-4 stroke-[2.5]" />
               <span>Issue Morning Cash Float</span>
@@ -404,8 +404,8 @@ export const WorkforceHRMScreen: React.FC = () => {
         </div>
 
         {/* 4 Operations KPIs */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 pt-6">
-          <div className="p-4 rounded-2xl bg-slate-50/80 border border-slate-200/80">
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 pt-4">
+          <div className="p-4 rounded-md bg-white border border-border">
             <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">
               Active Duty Personnel
             </span>
@@ -420,7 +420,7 @@ export const WorkforceHRMScreen: React.FC = () => {
             </span>
           </div>
 
-          <div className="p-4 rounded-2xl bg-amber-50/60 border border-amber-100">
+          <div className="p-4 rounded-md bg-amber-50/60 border border-amber-100">
             <span className="text-[11px] font-bold text-amber-700 uppercase tracking-wider block">
               Morning Cash Float Disbursed
             </span>
@@ -430,7 +430,7 @@ export const WorkforceHRMScreen: React.FC = () => {
             <span className="text-[11px] text-amber-800/80 mt-1 block">Carried by pickers for cash payouts</span>
           </div>
 
-          <div className="p-4 rounded-2xl bg-emerald-50/60 border border-emerald-100">
+          <div className="p-4 rounded-md bg-emerald-50/60 border border-emerald-100">
             <span className="text-[11px] font-bold text-emerald-700 uppercase tracking-wider block">
               Verified Doorstep Cash Paid
             </span>
@@ -440,7 +440,7 @@ export const WorkforceHRMScreen: React.FC = () => {
             <span className="text-[11px] text-emerald-800/80 mt-1 block">Backed by verified OTP scale vouchers</span>
           </div>
 
-          <div className="p-4 rounded-2xl bg-blue-50/60 border border-blue-100">
+          <div className="p-4 rounded-md bg-blue-50/60 border border-blue-100">
             <span className="text-[11px] font-bold text-blue-700 uppercase tracking-wider block">
               Expected Evening Return Cash
             </span>
@@ -466,7 +466,7 @@ export const WorkforceHRMScreen: React.FC = () => {
               onClick={() => setActiveTab(tab.id as any)}
               className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer shrink-0 ${
                 activeTab === tab.id
-                  ? 'bg-brand text-white shadow-md '
+                  ? 'bg-brand text-white shadow-sm '
                   : 'bg-white text-slate-600 hover:bg-slate-100 border border-slate-200/90'
               }`}
             >
@@ -485,7 +485,7 @@ export const WorkforceHRMScreen: React.FC = () => {
       {activeTab === 'ROSTER' && (
         <div className="space-y-4">
           {/* Filters Bar */}
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-3 bg-white p-3 rounded-2xl border border-slate-200/90">
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-3 bg-white p-3 rounded-md border border-slate-200/90">
             <div className="flex items-center gap-2 w-full sm:w-auto">
               <span className="text-xs font-bold text-slate-500">Role:</span>
               <select
@@ -513,7 +513,7 @@ export const WorkforceHRMScreen: React.FC = () => {
           </div>
 
           {/* Roster Table */}
-          <div className="bg-white rounded-3xl border border-slate-200/90 shadow-sm overflow-hidden">
+          <div className="bg-white rounded-md border border-slate-200/90 shadow-sm overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs border-collapse">
                 <thead>
@@ -657,7 +657,7 @@ export const WorkforceHRMScreen: React.FC = () => {
       {/* SUB-TAB 2: DAILY CASH FLOAT DESK */}
       {activeTab === 'FLOAT_DESK' && (
         <div className="space-y-4">
-          <div className="flex items-center justify-between bg-white p-3.5 rounded-2xl border border-slate-200/90 shadow-2xs">
+          <div className="flex items-center justify-between bg-white p-3.5 rounded-md border border-slate-200/90 shadow-2xs">
             <div>
               <h3 className="text-lg font-bold text-slate-900 uppercase tracking-wider">
                 Daily Working Capital Reconciliation
@@ -676,7 +676,7 @@ export const WorkforceHRMScreen: React.FC = () => {
           </div>
 
           {/* Floats Table */}
-          <div className="bg-white rounded-3xl border border-slate-200/90 shadow-sm overflow-hidden">
+          <div className="bg-white rounded-md border border-slate-200/90 shadow-sm overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs border-collapse">
                 <thead>
@@ -794,7 +794,7 @@ export const WorkforceHRMScreen: React.FC = () => {
       {/* SUB-TAB 3: GEOFENCED ATTENDANCE */}
       {activeTab === 'ATTENDANCE' && (
         <div className="space-y-4">
-          <div className="bg-white rounded-3xl p-5 border border-slate-200/90 shadow-sm space-y-4">
+          <div className="bg-white rounded-md p-5 border border-slate-200/90 shadow-sm space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <h3 className="text-lg font-bold text-slate-900">Today's Shift Attendance Log (Oct 12, 2026)</h3>
               <span className="text-xs font-bold text-emerald-800 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-200">
@@ -804,7 +804,7 @@ export const WorkforceHRMScreen: React.FC = () => {
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               {employees.map((emp) => (
-                <div key={emp.id} className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 flex items-center justify-between text-xs">
+                <div key={emp.id} className="p-3.5 rounded-md bg-slate-50 border border-slate-200/80 flex items-center justify-between text-xs">
                   <div className="flex items-center gap-3">
                     <div className="w-8 h-8 rounded-full bg-emerald-700 text-white font-bold flex items-center justify-center shrink-0">
                       {emp.name.charAt(0)}
@@ -843,7 +843,7 @@ export const WorkforceHRMScreen: React.FC = () => {
               .filter((e) => e.role === 'FIELD_COLLECTOR' || e.role === 'DRIVER')
               .slice(0, 3)
               .map((top, idx) => (
-                <div key={top.id} className="bg-white rounded-3xl p-5 border border-slate-200/90 shadow-sm relative overflow-hidden flex flex-col justify-between">
+                <div key={top.id} className="bg-white rounded-md p-5 border border-slate-200/90 shadow-sm relative overflow-hidden flex flex-col justify-between">
                   <div className="flex items-center justify-between">
                     <span className="text-2xl">{idx === 0 ? '🥇' : idx === 1 ? '🥈' : '🥉'}</span>
                     <span className="text-xs font-bold text-amber-500 flex items-center gap-1">
@@ -875,7 +875,7 @@ export const WorkforceHRMScreen: React.FC = () => {
       {/* MODAL: ISSUE MORNING CASH FLOAT */}
       {isIssueFloatOpen && (
         <div className="fixed inset-0 z-50 bg-slate-950/60  flex items-center justify-center p-4 animate-in fade-in">
-          <DialogSurface onClose={() => setIsIssueFloatOpen(false)} label="Issue Morning Cash Float" className="bg-white w-full max-w-md rounded-3xl p-6 shadow-2xl border border-slate-200 space-y-4">
+          <DialogSurface onClose={() => setIsIssueFloatOpen(false)} label="Issue Morning Cash Float" className="bg-white w-full max-w-md rounded-md p-6 shadow-sm border border-slate-200 space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <h3 className="text-lg font-bold text-slate-900 flex items-center gap-2">
                 <Banknote className="w-4 h-4 text-emerald-800" />
@@ -932,7 +932,7 @@ export const WorkforceHRMScreen: React.FC = () => {
                 </div>
               </div>
 
-              <div className="p-3 rounded-2xl bg-amber-50/70 border border-amber-200 text-[11px] text-amber-900">
+              <div className="p-3 rounded-md bg-amber-50/70 border border-amber-200 text-[11px] text-amber-900">
                 ⚠️ Cashier Note: Picker must physically count and verify notes before leaving the yard gate.
               </div>
             </div>
@@ -946,7 +946,7 @@ export const WorkforceHRMScreen: React.FC = () => {
               </Button>
               <Button
                 onClick={handleIssueFloatSubmit}
-                className="w-1/2 py-2.5 rounded-xl bg-brand text-white font-bold text-xs hover:bg-[var(--brand-hover)] cursor-pointer shadow-md"
+                className="w-1/2 py-2.5 rounded-xl bg-brand text-white font-bold text-xs hover:bg-[var(--brand-hover)] cursor-pointer shadow-sm"
               >
                 Disburse Float
               </Button>
@@ -958,7 +958,7 @@ export const WorkforceHRMScreen: React.FC = () => {
       {/* MODAL: SETTLE EVENING CASH FLOAT AUDIT */}
       {isSettleFloatOpen && activeFloatToSettle && (
         <div className="fixed inset-0 z-50 bg-slate-950/60  flex items-center justify-center p-4 animate-in fade-in">
-          <DialogSurface onClose={() => setIsSettleFloatOpen(false)} label="Evening Shift Float Audit" className="bg-white w-full max-w-md rounded-3xl p-6 shadow-2xl border border-slate-200 space-y-4">
+          <DialogSurface onClose={() => setIsSettleFloatOpen(false)} label="Evening Shift Float Audit" className="bg-white w-full max-w-md rounded-md p-6 shadow-sm border border-slate-200 space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <div>
                 <h3 className="text-lg font-bold text-slate-900">Evening Shift Float Audit</h3>
@@ -975,7 +975,7 @@ export const WorkforceHRMScreen: React.FC = () => {
             </div>
 
             {/* Reconciliation Breakdown */}
-            <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2 text-xs">
+            <div className="p-4 rounded-md bg-slate-50 border border-slate-200 space-y-2 text-xs">
               <div className="flex items-center justify-between">
                 <span className="text-slate-500">1. Issued Morning Float:</span>
                 <span className="data-value font-bold text-slate-900">
@@ -1046,7 +1046,7 @@ export const WorkforceHRMScreen: React.FC = () => {
               </Button>
               <Button
                 onClick={handleSettleFloatSubmit}
-                className="w-1/2 py-2.5 rounded-xl bg-brand text-white font-bold text-xs hover:bg-[var(--brand-hover)] cursor-pointer shadow-md"
+                className="w-1/2 py-2.5 rounded-xl bg-brand text-white font-bold text-xs hover:bg-[var(--brand-hover)] cursor-pointer shadow-sm"
               >
                 Confirm Settlement
               </Button>
@@ -1058,7 +1058,7 @@ export const WorkforceHRMScreen: React.FC = () => {
       {/* MODAL: EMPLOYEE PROFILE DETAILS */}
       {selectedEmployeeForModal && (
         <div className="fixed inset-0 z-50 bg-slate-950/60  flex items-center justify-center p-4 animate-in fade-in">
-          <DialogSurface onClose={() => setSelectedEmployeeForModal(null)} label="Workforce HRM" className="bg-white w-full max-w-md rounded-3xl p-6 shadow-2xl border border-slate-200 space-y-4">
+          <DialogSurface onClose={() => setSelectedEmployeeForModal(null)} label="Workforce HRM" className="bg-white w-full max-w-md rounded-md p-6 shadow-sm border border-slate-200 space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-full bg-emerald-700 text-white font-bold flex items-center justify-center">
@@ -1082,7 +1082,7 @@ export const WorkforceHRMScreen: React.FC = () => {
 
             {/* Profile Data */}
             <div className="space-y-2.5 text-xs">
-              <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-1.5">
+              <div className="p-3 rounded-md bg-slate-50 border border-slate-200 space-y-1.5">
                 <span className="text-[11px] font-bold text-slate-400 uppercase block">KYC & Compliance</span>
                 <div className="flex justify-between">
                   <span className="text-slate-500">Aadhaar Card:</span>
@@ -1100,7 +1100,7 @@ export const WorkforceHRMScreen: React.FC = () => {
                 </div>
               </div>
 
-              <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-1.5">
+              <div className="p-3 rounded-md bg-slate-50 border border-slate-200 space-y-1.5">
                 <span className="text-[11px] font-bold text-slate-400 uppercase block">Payout & Banking</span>
                 <div className="flex justify-between">
                   <span className="text-slate-500">Bank Account:</span>

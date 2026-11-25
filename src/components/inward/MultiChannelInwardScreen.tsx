@@ -1,9 +1,13 @@
 "use client";
 
 import { Button, DialogSurface } from '../ui';
+import { useAdminNav } from '../../context/AdminNavContext';
+import { useAdminAuth } from '../../context/AdminAuthContext';
 import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { adminApiClient } from '../../lib/api-client';
 import { useUrlTab } from '../../lib/use-url-tab';
+import { YardInventoryManagementScreen } from './YardInventoryManagementScreen';
+import { YardSupplierManagementScreen } from './YardSupplierManagementScreen';
 import {
   PackagePlus,
   Scale,
@@ -14,32 +18,135 @@ import {
   Filter,
   CheckCircle2,
   AlertTriangle,
-  Clock,
   Printer,
   QrCode,
   DollarSign,
-  ArrowRight,
   User,
-  Phone,
-  FileText,
   Layers,
-  ChevronRight,
   X,
   Sparkles,
   Building2,
-  RefreshCw,
-  ExternalLink,
-  ShieldCheck,
   Check,
-  TrendingUp,
   Percent,
   Trash2,
-  AlertCircle,
 } from 'lucide-react';
 
 export type InwardChannel = 'DOORSTEP_PICKUP' | 'YARD_WALK_IN' | 'B2B_COMMERCIAL';
 export type PaymentMethod = 'CASH' | 'UPI_INSTANT' | 'NEFT_RTGS';
 export type InwardStatus = 'RECEIVED_VERIFIED' | 'PENDING_WEIGHBRIDGE_TARE' | 'SHORTAGE_FLAGGED';
+type SellerType = InwardVoucherRecord['sellerType'];
+type PosSellerType = Extract<SellerType, 'HOUSEHOLD' | 'LOCAL_KABADIS' | 'TRADESMAN'>;
+type ApiReference = string | { _id?: string; id?: string; name?: string } | null | undefined;
+interface ApiInwardItem {
+  productId?: ApiReference;
+  id?: string;
+  categoryName?: string;
+  productName?: string;
+  name?: string;
+  ratePerKgRupees?: number | string;
+  ratePerKg?: number | string;
+  grossWeightKg?: number | string;
+  grossWeightGrams?: number;
+  deductionKg?: number | string;
+  deductionGrams?: number;
+  deductionReason?: string;
+  netWeightKg?: number | string;
+  netWeightGrams?: number;
+  lineTotalRupees?: number | string;
+  lineTotal?: number;
+}
+interface ApiInwardVoucher {
+  _id?: string;
+  id?: string;
+  voucherNumber?: string;
+  pickupCode?: string;
+  channel?: InwardChannel;
+  timestamp?: string;
+  createdAt?: string | number | Date;
+  divisionId?: ApiReference;
+  divisionName?: string;
+  sellerName?: string;
+  sellerPhone?: string;
+  sellerType?: SellerType;
+  vehicleReg?: string;
+  assignedCollectorName?: string;
+  truckGrossWeightKg?: number;
+  truckTareWeightKg?: number;
+  gstin?: string;
+  eWayBillNumber?: string;
+  items?: ApiInwardItem[];
+  totalGrossKg?: number;
+  totalDeductionKg?: number;
+  totalNetKg?: number;
+  grandTotalRupees?: number;
+  totalAmountPaise?: number;
+  paidAmountPaise?: number;
+  pendingPaymentPaise?: number;
+  outstandingPayablePaise?: number;
+  paymentMethod?: PaymentMethod;
+  paymentStatus?: InwardVoucherRecord['paymentStatus'];
+  operatorName?: string;
+  status?: string;
+  reconciliationNotes?: string;
+  mobile?: string;
+  orderMeta?: { customerName?: string; customerPhone?: string };
+  addressSnapshot?: { name?: string };
+  assignment?: { employeeName?: string; driverName?: string; vehicleNumber?: string };
+  estimatedWeightSnapshot?: { maxGrams?: number; minGrams?: number };
+  totals?: { grossWeightGrams?: number; wastageGrams?: number; netWeightGrams?: number; totalAmount?: number };
+  settlementPreference?: PaymentMethod;
+}
+interface ApiReconciliation {
+  _id?: string;
+  id?: string;
+  date?: string;
+  vehicleReg?: string;
+  collectorCode?: string;
+  collectorName?: string;
+  routeDivision?: string;
+  expectedFieldPickupsCount?: number;
+  reportedFieldTotalKg?: number;
+  physicalYardScaleKg?: number;
+  weightVarianceKg?: number;
+  variancePercentage?: number;
+  status: YardReconciliationRecord['status'];
+  verifiedAt?: string;
+  supervisorName?: string;
+  auditNotes?: string;
+}
+interface ApiCatalogProduct extends CatalogProductPricing {
+  _id?: string;
+  id?: string;
+  name?: string;
+  emoji?: string;
+  activeRate?: CatalogProductPricing['activeRate'] & { ratePerKgRupees?: number; ratePerKg?: number };
+}
+interface ApiCatalogCategory { name?: string; products?: ApiCatalogProduct[] }
+
+const referenceId = (reference: ApiReference) => typeof reference === 'string' ? reference : reference?._id || reference?.id;
+const referenceName = (reference: ApiReference) => typeof reference === 'object' && reference ? reference.name : undefined;
+const isPosSellerType = (value: string): value is PosSellerType => ['HOUSEHOLD', 'LOCAL_KABADIS', 'TRADESMAN'].includes(value);
+const inwardStatus = (value?: string): InwardStatus => value === 'RECEIVED_VERIFIED' || value === 'SHORTAGE_FLAGGED' || value === 'PENDING_WEIGHBRIDGE_TARE'
+  ? value
+  : 'PENDING_WEIGHBRIDGE_TARE';
+
+type CatalogProductPricing = {
+  pricingModel?: string | null;
+  activeRate?: { pricingModel?: string | null } | null;
+};
+
+const isKgPricedProduct = (product: CatalogProductPricing) =>
+  (product.pricingModel || product.activeRate?.pricingModel || 'FIXED_PER_KG') === 'FIXED_PER_KG';
+
+const parsePosSuppliers = (value: unknown): { id: string; name: string; phone?: string; supplierType: string }[] => {
+  if (!value || typeof value !== 'object' || !('items' in value) || !Array.isArray(value.items)) return [];
+  return value.items.flatMap((entry: unknown) => {
+    if (!entry || typeof entry !== 'object') return [];
+    const supplier = entry as Record<string, unknown>;
+    if (typeof supplier._id !== 'string' || typeof supplier.name !== 'string' || typeof supplier.supplierType !== 'string') return [];
+    return [{ id: supplier._id, name: supplier.name, phone: typeof supplier.phone === 'string' ? supplier.phone : undefined, supplierType: supplier.supplierType }];
+  });
+};
 
 export interface InwardItemRow {
   productId: string;
@@ -51,11 +158,29 @@ export interface InwardItemRow {
   deductionReason: string;
   netWeightKg: number;
   lineTotalRupees: number;
+  negotiatedRatePaise?: number;
+  rateOverrideReason?: string;
 }
+
+const normalizeInwardItems = (items: ApiInwardItem[] = []): InwardItemRow[] => items.map((item) => ({
+  productId: referenceId(item.productId) || item.id || '',
+  categoryName: item.categoryName || '—',
+  productName: item.productName || item.name || '—',
+  ratePerKgRupees: Number(item.ratePerKgRupees ?? (item.ratePerKg != null ? Number(item.ratePerKg) / 100 : 0)),
+  grossWeightKg: Number(item.grossWeightKg ?? (item.grossWeightGrams != null ? item.grossWeightGrams / 1000 : 0)),
+  deductionKg: Number(item.deductionKg ?? (item.deductionGrams != null ? item.deductionGrams / 1000 : 0)),
+  deductionReason: item.deductionReason || 'None',
+  netWeightKg: Number(item.netWeightKg ?? (item.netWeightGrams != null ? item.netWeightGrams / 1000 : 0)),
+  lineTotalRupees: Number(item.lineTotalRupees ?? (item.lineTotal != null ? item.lineTotal / 100 : 0)),
+}));
 
 export interface InwardVoucherRecord {
   id: string;
   voucherNumber: string; // e.g. YRD-20261012-084, AKP-20261012-019, B2B-20261012-005
+  purchaseRequestId?: string;
+  initialPaymentAmountPaise?: number;
+  initialPaymentReference?: string;
+  supplierId?: string;
   channel: InwardChannel;
   timestamp: string;
   divisionId: string;
@@ -76,8 +201,11 @@ export interface InwardVoucherRecord {
   totalDeductionKg: number;
   totalNetKg: number;
   grandTotalRupees: number;
+  paidAmountPaise?: number;
+  pendingPaymentPaise?: number;
+  outstandingPayablePaise?: number;
   paymentMethod: PaymentMethod;
-  paymentStatus: 'PAID' | 'PENDING_RECONCILIATION';
+  paymentStatus: 'UNPAID' | 'PARTIAL' | 'PAID' | 'PENDING_RECONCILIATION';
   operatorName: string;
   status: InwardStatus;
   reconciliationNotes?: string;
@@ -107,6 +235,8 @@ const INWARD_TABS = {
   WALK_IN_POS: 'yard-counter-pos',
   B2B_WEIGHBRIDGE: 'b2b-weighbridge',
   RECONCILER: 'route-reconciler',
+  YARD_MANAGEMENT: 'yard-management',
+  SUPPLIERS: 'suppliers',
 } as const;
 
 export const DEDUCTION_REASONS = [
@@ -118,11 +248,18 @@ export const DEDUCTION_REASONS = [
 ];
 
 export const MultiChannelInwardScreen: React.FC = () => {
+  const { selectedDivisionId } = useAdminNav();
+  const { admin } = useAdminAuth();
+  const purchaseRequestIdRef = useRef<string | null>(null);
   // Active tab lives in the URL (?tab=walk-in-pos) so reload / Back keep the screen.
   const [activeTab, setActiveTab] = useUrlTab(INWARD_TABS);
   const [vouchers, setVouchers] = useState<InwardVoucherRecord[]>([]);
   const [reconciliations, setReconciliations] = useState<YardReconciliationRecord[]>([]);
   const [posProducts, setPosProducts] = useState<{ id: string; cat: string; name: string; rate: number; icon: string }[]>([]);
+  const [posSuppliers, setPosSuppliers] = useState<{ id: string; name: string; phone?: string; supplierType: string }[]>([]);
+  const [selectedSupplierId, setSelectedSupplierId] = useState('');
+  const [selectedScrapId, setSelectedScrapId] = useState('');
+  const [b2bSelectedProduct, setB2bSelectedProduct] = useState('');
   const [loadError, setLoadError] = useState('');
 
   // Filters
@@ -138,7 +275,7 @@ export const MultiChannelInwardScreen: React.FC = () => {
         const [vouchRes, recRes, pickRes, catalogRes] = await Promise.all([
           adminApiClient.get('/admin/operations/inward-vouchers'),
           adminApiClient.get('/admin/operations/yard-reconciliations'),
-          adminApiClient.get('/admin/pickups'),
+          adminApiClient.get('/admin/operations/inward-pickups'),
           adminApiClient.get('/catalog'),
         ]);
         if (!vouchRes.success || !recRes.success || !pickRes.success || !catalogRes.success) {
@@ -148,12 +285,12 @@ export const MultiChannelInwardScreen: React.FC = () => {
         let combinedVouchers: InwardVoucherRecord[] = [];
 
         if (vouchRes.success && Array.isArray(vouchRes.data)) {
-          combinedVouchers = vouchRes.data.map((v: any) => ({
-            id: v._id || v.id,
-            voucherNumber: v.voucherNumber,
-            channel: v.channel,
-            timestamp: v.timestamp || new Date(v.createdAt).toLocaleTimeString(),
-            divisionId: v.divisionId || '—',
+          combinedVouchers = vouchRes.data.map((v: ApiInwardVoucher) => ({
+            id: v._id || v.id || '',
+            voucherNumber: v.voucherNumber || '',
+            channel: v.channel || 'YARD_WALK_IN',
+            timestamp: v.timestamp || new Date(v.createdAt || Date.now()).toLocaleTimeString(),
+            divisionId: referenceId(v.divisionId) || '—',
             divisionName: v.divisionName || '—',
             sellerName: v.sellerName || '—',
             sellerPhone: v.sellerPhone || '',
@@ -164,21 +301,24 @@ export const MultiChannelInwardScreen: React.FC = () => {
             truckTareWeightKg: v.truckTareWeightKg,
             gstin: v.gstin,
             eWayBillNumber: v.eWayBillNumber,
-            items: v.items || [],
-            totalGrossKg: v.totalGrossKg,
-            totalDeductionKg: v.totalDeductionKg,
-            totalNetKg: v.totalNetKg,
-            grandTotalRupees: v.grandTotalRupees,
+            items: normalizeInwardItems(v.items),
+            totalGrossKg: Number(v.totalGrossKg || 0),
+            totalDeductionKg: Number(v.totalDeductionKg || 0),
+            totalNetKg: Number(v.totalNetKg || 0),
+            grandTotalRupees: Number(v.grandTotalRupees || 0),
+            paidAmountPaise: Number(v.paidAmountPaise || 0),
+            pendingPaymentPaise: Number(v.pendingPaymentPaise || 0),
+            outstandingPayablePaise: Number(v.outstandingPayablePaise || 0),
             paymentMethod: v.paymentMethod || 'CASH',
             paymentStatus: v.paymentStatus || 'PAID',
             operatorName: v.operatorName || '—',
-            status: v.status || 'RECEIVED_VERIFIED',
+            status: inwardStatus(v.status),
             reconciliationNotes: v.reconciliationNotes,
           }));
         }
 
         if (pickRes.success && Array.isArray(pickRes.data)) {
-          const liveDoorstep: InwardVoucherRecord[] = pickRes.data.map((p: any, idx: number) => {
+          const liveDoorstep: InwardVoucherRecord[] = pickRes.data.map((p: ApiInwardVoucher, idx: number) => {
             const estMaxKg = p.estimatedWeightSnapshot?.maxGrams != null
               ? p.estimatedWeightSnapshot.maxGrams / 1000 : 0;
             const estMinKg = p.estimatedWeightSnapshot?.minGrams != null
@@ -193,29 +333,14 @@ export const MultiChannelInwardScreen: React.FC = () => {
               voucherNumber: p.pickupCode || p._id || p.id || '—',
               channel: 'DOORSTEP_PICKUP' as const,
               timestamp: new Date(p.createdAt || Date.now()).toLocaleTimeString(),
-              divisionId: p.divisionId?._id || p.divisionId || '—',
-              divisionName: p.divisionId?.name || p.divisionName || '—',
+              divisionId: referenceId(p.divisionId) || '—',
+              divisionName: referenceName(p.divisionId) || p.divisionName || '—',
               sellerName: p.addressSnapshot?.name || p.orderMeta?.customerName || '—',
               sellerPhone: p.mobile || p.orderMeta?.customerPhone || '—',
               sellerType: 'HOUSEHOLD' as const,
               vehicleReg: p.assignment?.vehicleNumber || undefined,
               assignedCollectorName: operator !== '—' ? operator : undefined,
-              items: Array.isArray(p.items) ? p.items.map((item: any) => ({
-                productId: item.productId?._id || item.productId || item.id || '',
-                categoryName: item.categoryName || '—',
-                productName: item.productName || item.name || '—',
-                ratePerKgRupees: Number(item.ratePerKgRupees ??
-                  (item.ratePerKg != null ? item.ratePerKg / 100 : 0)),
-                grossWeightKg: Number(item.grossWeightKg ??
-                  (item.grossWeightGrams != null ? item.grossWeightGrams / 1000 : 0)),
-                deductionKg: Number(item.deductionKg ??
-                  (item.deductionGrams != null ? item.deductionGrams / 1000 : 0)),
-                deductionReason: item.deductionReason || 'None',
-                netWeightKg: Number(item.netWeightKg ??
-                  (item.netWeightGrams != null ? item.netWeightGrams / 1000 : 0)),
-                lineTotalRupees: Number(item.lineTotalRupees ??
-                  (item.lineTotal != null ? item.lineTotal / 100 : 0)),
-              })) : [],
+              items: normalizeInwardItems(p.items),
               totalGrossKg: Number(p.totals?.grossWeightGrams != null
                 ? p.totals.grossWeightGrams / 1000
                 : estMaxKg),
@@ -228,9 +353,9 @@ export const MultiChannelInwardScreen: React.FC = () => {
                 ? p.totals.totalAmount / 100
                 : p.totalAmountPaise != null ? p.totalAmountPaise / 100 : 0),
               paymentMethod: (p.settlementPreference || p.paymentMethod || 'CASH') as PaymentMethod,
-              paymentStatus: (p.status === 'COMPLETED' ? 'PAID' : 'PENDING') as any,
+              paymentStatus: p.status === 'COMPLETED' ? 'PAID' : 'PENDING_RECONCILIATION',
               operatorName: operator,
-              status: (p.status === 'COMPLETED' ? 'RECEIVED_VERIFIED' : 'PENDING_WEIGHMENT') as any,
+              status: p.status === 'COMPLETED' ? 'RECEIVED_VERIFIED' : 'PENDING_WEIGHBRIDGE_TARE',
             };
           });
           combinedVouchers = [...liveDoorstep, ...combinedVouchers];
@@ -240,18 +365,18 @@ export const MultiChannelInwardScreen: React.FC = () => {
 
         if (recRes.success && Array.isArray(recRes.data)) {
           setReconciliations(
-            recRes.data.map((r: any) => ({
-              id: r._id || r.id,
-              date: r.date,
-              vehicleReg: r.vehicleReg,
+            recRes.data.map((r: ApiReconciliation) => ({
+              id: r._id || r.id || '',
+              date: r.date || '',
+              vehicleReg: r.vehicleReg || '',
               collectorCode: r.collectorCode || 'AKP-EMP',
-              collectorName: r.collectorName,
+              collectorName: r.collectorName || '',
               routeDivision: r.routeDivision || 'Vijayawada Central',
               expectedFieldPickupsCount: r.expectedFieldPickupsCount || 0,
-              reportedFieldTotalKg: r.reportedFieldTotalKg,
-              physicalYardScaleKg: r.physicalYardScaleKg,
-              weightVarianceKg: r.weightVarianceKg,
-              variancePercentage: r.variancePercentage,
+              reportedFieldTotalKg: r.reportedFieldTotalKg || 0,
+              physicalYardScaleKg: r.physicalYardScaleKg || 0,
+              weightVarianceKg: r.weightVarianceKg || 0,
+              variancePercentage: r.variancePercentage || 0,
               status: r.status,
               verifiedAt: r.verifiedAt || 'Today',
               supervisorName: r.supervisorName || 'Yard Supervisor',
@@ -260,9 +385,9 @@ export const MultiChannelInwardScreen: React.FC = () => {
           );
         }
         if (catalogRes.success && Array.isArray(catalogRes.data)) {
-          const products = catalogRes.data.flatMap((category: any) =>
-            (category.products || []).map((product: any) => ({
-              id: product._id || product.id,
+          const products = catalogRes.data.flatMap((category: ApiCatalogCategory) =>
+            (category.products || []).filter(isKgPricedProduct).map((product: ApiCatalogProduct) => ({
+              id: product._id || product.id || '',
               cat: category.name || '—',
               name: product.name || '—',
               rate: Number(product.activeRate?.ratePerKgRupees ??
@@ -281,7 +406,7 @@ export const MultiChannelInwardScreen: React.FC = () => {
     };
 
     fetchLiveInwardData();
-  }, []);
+  }, [selectedDivisionId]);
 
   // Thermal Slip Modal State
   const [thermalSlipRecord, setThermalSlipRecord] = useState<InwardVoucherRecord | null>(null);
@@ -291,15 +416,18 @@ export const MultiChannelInwardScreen: React.FC = () => {
   const [posCustomerPhone, setPosCustomerPhone] = useState('');
   const [posCustomerType, setPosCustomerType] = useState<'HOUSEHOLD' | 'LOCAL_KABADIS' | 'TRADESMAN'>('LOCAL_KABADIS');
   const [posPaymentMethod, setPosPaymentMethod] = useState<PaymentMethod>('CASH');
+  const [posInitialPaymentAmountRupees, setPosInitialPaymentAmountRupees] = useState('');
+  const [posInitialPaymentReference, setPosInitialPaymentReference] = useState('');
 
   // Multi-item Cart for POS
   const [posCart, setPosCart] = useState<InwardItemRow[]>([]);
 
   // Current line item input state
-  const [selectedScrapId, setSelectedScrapId] = useState('');
   const [currentGrossWeight, setCurrentGrossWeight] = useState<number>(0);
   const [currentDeductionKg, setCurrentDeductionKg] = useState<number>(0);
   const [currentDeductionReason, setCurrentDeductionReason] = useState(DEDUCTION_REASONS[0]);
+  const [negotiatedRateRupees, setNegotiatedRateRupees] = useState('');
+  const [rateOverrideReason, setRateOverrideReason] = useState('');
 
   // --- B2B Weighbridge State ---
   const [isB2BModalOpen, setIsB2BModalOpen] = useState(false);
@@ -310,8 +438,21 @@ export const MultiChannelInwardScreen: React.FC = () => {
   const [b2bVehicleReg, setB2bVehicleReg] = useState('');
   const [b2bGrossKg, setB2bGrossKg] = useState<number>(0);
   const [b2bTareKg, setB2bTareKg] = useState<number>(0);
-  const [b2bSelectedProduct, setB2bSelectedProduct] = useState('');
   const [b2bContractRate, setB2bContractRate] = useState<number>(0);
+
+  useEffect(() => {
+    if (selectedDivisionId === 'all') {
+      queueMicrotask(() => { setPosSuppliers([]); setSelectedSupplierId(''); });
+      return;
+    }
+    adminApiClient.get('/admin/operations/yard-suppliers?status=ACTIVE&limit=100').then((res) => {
+      if (res.success) {
+        const suppliers = parsePosSuppliers(res.data);
+        setPosSuppliers(suppliers);
+        setSelectedSupplierId((current) => current && suppliers.some((supplier) => supplier.id === current) ? current : '');
+      }
+    });
+  }, [selectedDivisionId]);
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
@@ -324,7 +465,7 @@ export const MultiChannelInwardScreen: React.FC = () => {
     const totalGrossKg = vouchers.reduce((acc, v) => acc + v.totalGrossKg, 0);
     const totalDeductionKg = vouchers.reduce((acc, v) => acc + v.totalDeductionKg, 0);
     const totalNetKg = vouchers.reduce((acc, v) => acc + v.totalNetKg, 0);
-    const totalPayoutRupees = vouchers.reduce((acc, v) => acc + v.grandTotalRupees, 0);
+    const totalPayoutRupees = vouchers.reduce((acc, v) => acc + (v.paidAmountPaise !== undefined ? v.paidAmountPaise / 100 : v.paymentStatus === 'PAID' ? v.grandTotalRupees : 0), 0);
 
     const doorstepNetKg = vouchers.filter((v) => v.channel === 'DOORSTEP_PICKUP').reduce((acc, v) => acc + v.totalNetKg, 0);
     const walkInNetKg = vouchers.filter((v) => v.channel === 'YARD_WALK_IN').reduce((acc, v) => acc + v.totalNetKg, 0);
@@ -364,13 +505,20 @@ export const MultiChannelInwardScreen: React.FC = () => {
     if (!scrapMeta) return;
     const deduction = Math.max(0, currentDeductionKg);
     const net = Math.max(0, currentGrossWeight - deduction);
-    const lineTotal = net * scrapMeta.rate;
+    const negotiatedRatePaise = admin?.role === 'SUPER_ADMIN' && negotiatedRateRupees.trim() ? Math.round(Number(negotiatedRateRupees) * 100) : undefined;
+    const effectiveRate = negotiatedRatePaise === undefined ? scrapMeta.rate : negotiatedRatePaise / 100;
+    if (negotiatedRatePaise !== undefined && (!Number.isSafeInteger(negotiatedRatePaise) || negotiatedRatePaise < 0 || !rateOverrideReason.trim())) {
+      alert('Enter a valid negotiated rate and mandatory reason.'); return;
+    }
+    const lineTotal = net * effectiveRate;
 
     const newItem: InwardItemRow = {
       productId: scrapMeta.id,
       categoryName: scrapMeta.cat,
       productName: scrapMeta.name,
-      ratePerKgRupees: scrapMeta.rate,
+      ratePerKgRupees: effectiveRate,
+      negotiatedRatePaise,
+      rateOverrideReason: negotiatedRatePaise === undefined ? undefined : rateOverrideReason.trim(),
       grossWeightKg: currentGrossWeight,
       deductionKg: deduction,
       deductionReason: deduction > 0 ? currentDeductionReason : 'None',
@@ -381,6 +529,7 @@ export const MultiChannelInwardScreen: React.FC = () => {
     setPosCart((prev) => [...prev, newItem]);
     setCurrentGrossWeight(0);
     setCurrentDeductionKg(0);
+    setNegotiatedRateRupees(''); setRateOverrideReason('');
     showToast(`Added ${scrapMeta.name} (${net} kg) to intake bill`);
   };
 
@@ -394,10 +543,24 @@ export const MultiChannelInwardScreen: React.FC = () => {
       alert('Add at least one scrap item to complete intake.');
       return;
     }
-    if (!posCustomerName.trim()) {
+    if (!posCustomerName.trim() && !selectedSupplierId) {
       alert('Please enter customer / seller name.');
       return;
     }
+    const initialAmountPaise = posInitialPaymentAmountRupees.trim() ? Number(posInitialPaymentAmountRupees) * 100 : undefined;
+    if (initialAmountPaise !== undefined && (!Number.isSafeInteger(initialAmountPaise) || initialAmountPaise < 0)) {
+      alert('Initial payment must be a non-negative amount with no more than two decimal places.');
+      return;
+    }
+    const effectiveInitialPayment = initialAmountPaise ?? Math.round(posCartSummary.totalPayable * 100);
+    if (posPaymentMethod !== 'CASH' && effectiveInitialPayment > 0 && posInitialPaymentReference.trim().length < 3) {
+      alert('Enter the UPI or bank reference. The electronic payment will remain pending until it is reconciled.');
+      return;
+    }
+
+    // Keep the request ID while a submit is being retried so duplicate taps or
+    // a lost response cannot post a second purchase/inward transaction.
+    purchaseRequestIdRef.current ??= crypto.randomUUID();
 
     const newVoucher: InwardVoucherRecord = {
       id: `inv_${Date.now()}`,
@@ -407,7 +570,8 @@ export const MultiChannelInwardScreen: React.FC = () => {
       divisionId: '—',
       divisionName: '—',
       sellerName: posCustomerName.trim(),
-      sellerPhone: posCustomerPhone.trim() || 'Not Provided',
+      supplierId: selectedSupplierId || undefined,
+      sellerPhone: posCustomerPhone.trim(),
       sellerType: posCustomerType,
       items: [...posCart],
       totalGrossKg: posCartSummary.totalGross,
@@ -415,6 +579,9 @@ export const MultiChannelInwardScreen: React.FC = () => {
       totalNetKg: posCartSummary.totalNet,
       grandTotalRupees: posCartSummary.totalPayable,
       paymentMethod: posPaymentMethod,
+      initialPaymentAmountPaise: initialAmountPaise,
+      initialPaymentReference: posInitialPaymentReference.trim() || undefined,
+      purchaseRequestId: purchaseRequestIdRef.current,
       paymentStatus: 'PAID',
       operatorName: 'Gate Weighmaster Desk',
       status: 'RECEIVED_VERIFIED',
@@ -428,9 +595,12 @@ export const MultiChannelInwardScreen: React.FC = () => {
           const saved = { ...newVoucher, ...res.data, id: res.data._id || res.data.id };
           setVouchers((prev) => [saved, ...prev]);
           setThermalSlipRecord(saved);
-          setPosCustomerName('');
+          setPosCustomerName(''); setSelectedSupplierId('');
           setPosCustomerPhone('');
+          setPosInitialPaymentAmountRupees('');
+          setPosInitialPaymentReference('');
           setPosCart([]);
+          purchaseRequestIdRef.current = null;
           showToast(`Walk-in inward ${saved.voucherNumber || saved.id} created.`);
         } else {
           showToast(res.error || 'Failed to save walk-in voucher.');
@@ -501,8 +671,8 @@ export const MultiChannelInwardScreen: React.FC = () => {
       } else {
         showToast(res.error || 'Failed to save B2B voucher.');
       }
-    } catch (err: any) {
-      showToast(err.message || 'Failed to save B2B voucher.');
+    } catch (err: unknown) {
+      showToast(err instanceof Error ? err.message : 'Failed to save B2B voucher.');
     }
   };
 
@@ -548,7 +718,7 @@ export const MultiChannelInwardScreen: React.FC = () => {
     <div className="space-y-6">
       {/* Toast Notification */}
       {toastMessage && (
-        <div className="fixed top-20 right-8 z-50 flex items-center gap-3 px-5 py-3 rounded-xl bg-slate-900 text-white text-xs font-semibold shadow-2xl border border-emerald-500/40 animate-in fade-in slide-in-from-top-4 duration-200">
+        <div className="fixed top-20 right-8 z-50 flex items-center gap-3 px-5 py-3 rounded-xl bg-slate-900 text-white text-xs font-semibold shadow-sm border border-emerald-500/40 animate-in fade-in slide-in-from-top-4 duration-200">
           <Sparkles className="w-4 h-4 text-emerald-400" />
           <span>{toastMessage}</span>
         </div>
@@ -558,7 +728,7 @@ export const MultiChannelInwardScreen: React.FC = () => {
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-3">
-            <div className="p-2.5 rounded-2xl bg-emerald-50 border border-emerald-200/80 text-brand">
+            <div className="p-2.5 rounded-md bg-emerald-50 border border-emerald-200/80 text-brand">
               <PackagePlus className="w-6 h-6" />
             </div>
             <div>
@@ -578,12 +748,12 @@ export const MultiChannelInwardScreen: React.FC = () => {
         </div>
 
         {/* Global Action Buttons */}
-        <div className="flex items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5">
           <Button
             onClick={() => setActiveTab('WALK_IN_POS')}
             className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
               activeTab === 'WALK_IN_POS'
-                ? 'bg-brand text-white shadow-lg '
+                ? 'bg-brand text-white shadow-sm '
                 : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-50'
             }`}
           >
@@ -593,7 +763,7 @@ export const MultiChannelInwardScreen: React.FC = () => {
 
           <Button
             onClick={() => setIsB2BModalOpen(true)}
-            className="flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold hover:bg-slate-800 transition-all shadow-md cursor-pointer"
+            className="flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold hover:bg-slate-800 transition-all shadow-sm cursor-pointer"
           >
             <Truck className="w-4 h-4 text-amber-400" />
             + B2B Truck Weighbridge
@@ -602,26 +772,26 @@ export const MultiChannelInwardScreen: React.FC = () => {
       </div>
 
       {/* KPI Summary Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3.5">
-        <div className="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-sm">
+      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
+        <div className="panel p-4">
           <div className="flex items-center justify-between text-slate-500 mb-1">
             <span className="text-[11px] font-bold uppercase tracking-wider">Today Inward Net</span>
             <Scale className="w-4 h-4 text-emerald-600" />
           </div>
-          <div className="text-lg font-bold text-slate-900">{metrics.totalNetKg} <span className="text-xs text-slate-500 font-semibold">kg</span></div>
+          <div className="font-mono text-lg font-semibold text-slate-900">{metrics.totalNetKg} <span className="text-xs text-slate-500 font-semibold">kg</span></div>
           <div className="text-[11px] text-slate-400 mt-0.5">Gross: {metrics.totalGrossKg} kg</div>
         </div>
 
-        <div className="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-sm">
+        <div className="panel p-4">
           <div className="flex items-center justify-between text-slate-500 mb-1">
             <span className="text-[11px] font-bold uppercase tracking-wider">Total Payout Disbursed</span>
             <DollarSign className="w-4 h-4 text-emerald-600" />
           </div>
-          <div className="text-lg font-bold text-emerald-700">{metrics.totalPayoutRupees}</div>
-          <div className="text-[11px] text-slate-400 mt-0.5">{metrics.totalVouchersCount} vouchers paid</div>
+      <div className="text-lg font-bold text-emerald-700">{metrics.totalPayoutRupees}</div>
+          <div className="text-[11px] text-slate-400 mt-0.5">Recorded as paid; excludes pending reconciliation</div>
         </div>
 
-        <div className="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-sm">
+        <div className="panel p-4">
           <div className="flex items-center justify-between text-slate-500 mb-1">
             <span className="text-[11px] font-bold uppercase tracking-wider">Wastage / Moisture</span>
             <Percent className="w-4 h-4 text-amber-600" />
@@ -630,7 +800,7 @@ export const MultiChannelInwardScreen: React.FC = () => {
           <div className="text-[11px] text-amber-600/80 mt-0.5">{metrics.wastagePercent}% weight deduction</div>
         </div>
 
-        <div className="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-sm">
+        <div className="panel p-4">
           <div className="flex items-center justify-between text-slate-500 mb-1">
             <span className="text-[11px] font-bold uppercase tracking-wider">Doorstep Route</span>
             <Truck className="w-4 h-4 text-blue-600" />
@@ -639,7 +809,7 @@ export const MultiChannelInwardScreen: React.FC = () => {
           <div className="text-[11px] text-slate-400 mt-0.5">Field pickers intake</div>
         </div>
 
-        <div className="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-sm">
+        <div className="panel p-4">
           <div className="flex items-center justify-between text-slate-500 mb-1">
             <span className="text-[11px] font-bold uppercase tracking-wider">Yard Walk-ins</span>
             <Receipt className="w-4 h-4 text-purple-600" />
@@ -648,12 +818,12 @@ export const MultiChannelInwardScreen: React.FC = () => {
           <div className="text-[11px] text-slate-400 mt-0.5">Counter POS intake</div>
         </div>
 
-        <div className="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-sm">
+        <div className="panel p-4">
           <div className="flex items-center justify-between text-slate-500 mb-1">
             <span className="text-[11px] font-bold uppercase tracking-wider">B2B Heavy Weighbridge</span>
             <Building2 className="w-4 h-4 text-slate-700" />
           </div>
-          <div className="text-lg font-bold text-slate-900">{metrics.b2bNetKg} <span className="text-xs font-semibold">kg</span></div>
+          <div className="font-mono text-lg font-semibold text-slate-900">{metrics.b2bNetKg} <span className="text-xs font-semibold">kg</span></div>
           <div className="text-[11px] text-slate-400 mt-0.5">Industrial cleanout</div>
         </div>
       </div>
@@ -708,6 +878,26 @@ export const MultiChannelInwardScreen: React.FC = () => {
             <Scale className="w-3.5 h-3.5" />
             Daily Route Reconciler ({reconciliations.length})
           </Button>
+
+          <Button
+            onClick={() => setActiveTab('YARD_MANAGEMENT')}
+            className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+              activeTab === 'YARD_MANAGEMENT'
+                ? 'bg-brand text-white shadow-sm'
+                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+            }`}
+          >
+            <Layers className="w-3.5 h-3.5" />
+            Yard &amp; Inventory
+          </Button>
+
+          <Button
+            onClick={() => setActiveTab('SUPPLIERS')}
+            className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${activeTab === 'SUPPLIERS' ? 'bg-brand text-white shadow-sm' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'}`}
+          >
+            <User className="w-3.5 h-3.5" />
+            Suppliers &amp; Payments
+          </Button>
         </div>
       </div>
 
@@ -715,7 +905,7 @@ export const MultiChannelInwardScreen: React.FC = () => {
       {activeTab === 'LEDGER' && (
         <div className="space-y-4">
           {/* Filters Bar */}
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 p-3.5 rounded-2xl bg-white border border-slate-200/80 shadow-sm">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 p-3.5 rounded-md bg-white border border-slate-200/80 shadow-sm">
             <div className="flex items-center gap-2">
               <span className="text-xs font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1.5">
                 <Filter className="w-3.5 h-3.5 text-slate-400" />
@@ -755,7 +945,7 @@ export const MultiChannelInwardScreen: React.FC = () => {
           </div>
 
           {/* Vouchers Table */}
-          <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+          <div className="panel overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
@@ -889,7 +1079,7 @@ export const MultiChannelInwardScreen: React.FC = () => {
           {/* Left Column: Rapid Intake Entry Builder (7 cols) */}
           <div className="lg:col-span-7 space-y-5">
             {/* Customer Details Box */}
-            <div className="p-5 rounded-2xl bg-white border border-slate-200/80 shadow-sm space-y-4">
+            <div className="p-5 rounded-md bg-white border border-slate-200/80 shadow-sm space-y-4">
               <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                 <div className="flex items-center gap-2">
                   <User className="w-4 h-4 text-emerald-600" />
@@ -899,6 +1089,14 @@ export const MultiChannelInwardScreen: React.FC = () => {
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="sm:col-span-3">
+                  <label className="text-[11px] font-bold text-slate-500 uppercase block mb-1">Existing supplier profile</label>
+                  <select value={selectedSupplierId} onChange={(e) => setSelectedSupplierId(e.target.value)} className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-800">
+                    <option value="">Create or match from seller details</option>
+                    {posSuppliers.map((supplier) => <option key={supplier.id} value={supplier.id}>{supplier.name}{supplier.phone ? ` · ${supplier.phone}` : ''}</option>)}
+                  </select>
+                  <p className="mt-1 text-[11px] text-slate-500">When selected, saved supplier identity is used on the voucher. New seller details are matched by phone or normalized name.</p>
+                </div>
                 <div>
                   <label className="text-[11px] font-bold text-slate-500 uppercase block mb-1">Seller Name *</label>
                   <input aria-label="e.g. B. Subba Rao"
@@ -925,7 +1123,7 @@ export const MultiChannelInwardScreen: React.FC = () => {
                   <label className="text-[11px] font-bold text-slate-500 uppercase block mb-1">Seller Type</label>
                   <select
                     value={posCustomerType}
-                    onChange={(e) => setPosCustomerType(e.target.value as any)}
+                    onChange={(e) => { if (isPosSellerType(e.target.value)) setPosCustomerType(e.target.value); }}
                     className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500"
                   >
                     <option value="LOCAL_KABADIS">Local Kabadi / Aggregator</option>
@@ -937,7 +1135,7 @@ export const MultiChannelInwardScreen: React.FC = () => {
             </div>
 
             {/* Scrap Weighing & Line Item Builder */}
-            <div className="p-5 rounded-2xl bg-white border border-slate-200/80 shadow-sm space-y-4">
+            <div className="p-5 rounded-md bg-white border border-slate-200/80 shadow-sm space-y-4">
               <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                 <div className="flex items-center gap-2">
                   <Scale className="w-4 h-4 text-emerald-600" />
@@ -1036,6 +1234,18 @@ export const MultiChannelInwardScreen: React.FC = () => {
                 </div>
               </div>
 
+              {admin?.role === 'SUPER_ADMIN' && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 rounded-xl border border-amber-200 bg-amber-50/70 p-3">
+                  <label className="text-[11px] font-bold text-amber-900">Negotiated rate (₹/kg; blank uses published rate)
+                    <input type="number" min="0" step="0.01" value={negotiatedRateRupees} onChange={(e) => setNegotiatedRateRupees(e.target.value)} className="mt-1 w-full rounded-lg border border-amber-200 bg-white px-3 py-2 text-sm" />
+                  </label>
+                  <label className="text-[11px] font-bold text-amber-900">Required reason
+                    <input maxLength={500} value={rateOverrideReason} onChange={(e) => setRateOverrideReason(e.target.value)} disabled={!negotiatedRateRupees} className="mt-1 w-full rounded-lg border border-amber-200 bg-white px-3 py-2 text-sm disabled:bg-slate-100" />
+                  </label>
+                  <p className="sm:col-span-2 text-[11px] text-amber-800">The backend rechecks the authorized role and configured deviation cap. Published and negotiated rates are retained in the voucher and audit trail.</p>
+                </div>
+              )}
+
               {/* Quick Math Preview for Line Item */}
               <div className="flex items-center justify-between p-3 rounded-xl bg-emerald-50/60 border border-emerald-200/80">
                 <div className="text-xs text-emerald-900">
@@ -1074,7 +1284,7 @@ export const MultiChannelInwardScreen: React.FC = () => {
 
           {/* Right Column: Live Inward Bill & Instant Payout (5 cols) */}
           <div className="lg:col-span-5 space-y-4">
-            <div className="p-5 rounded-2xl bg-white border border-slate-200/80 shadow-md space-y-4">
+            <div className="p-5 rounded-md bg-white border border-slate-200/80 shadow-sm space-y-4">
               <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                 <div className="flex items-center gap-2">
                   <Receipt className="w-4 h-4 text-brand" />
@@ -1152,7 +1362,7 @@ export const MultiChannelInwardScreen: React.FC = () => {
                 <label className="text-[11px] font-bold text-slate-500 uppercase block mb-1.5">
                   Disbursement Payout Method
                 </label>
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-3 gap-2">
                   <Button
                     type="button"
                     onClick={() => setPosPaymentMethod('CASH')}
@@ -1176,17 +1386,32 @@ export const MultiChannelInwardScreen: React.FC = () => {
                   >
                     📱 Instant UPI Transfer
                   </Button>
+                  <Button
+                    type="button"
+                    onClick={() => setPosPaymentMethod('NEFT_RTGS')}
+                    className={`p-2.5 rounded-xl border text-center transition-all cursor-pointer font-bold text-xs ${posPaymentMethod === 'NEFT_RTGS' ? 'bg-blue-50 border-blue-500 text-blue-900 ring-2 ring-blue-500/20' : 'bg-slate-50 border-slate-200 text-slate-600'}`}
+                  >
+                    Bank Transfer
+                  </Button>
                 </div>
+                <label className="mt-3 block text-[11px] font-bold text-slate-600">Initial payment amount in rupees (leave blank for full purchase amount)
+                  <input aria-label="Initial payment amount" type="number" min="0" step="0.01" value={posInitialPaymentAmountRupees} onChange={(e) => setPosInitialPaymentAmountRupees(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+                </label>
+                {posPaymentMethod !== 'CASH' && <label className="mt-3 block text-[11px] font-bold text-slate-600">UPI / bank payment reference
+                  <input aria-label="Initial electronic payment reference" required={posInitialPaymentAmountRupees.trim() === '' || Number(posInitialPaymentAmountRupees) > 0} minLength={3} maxLength={120} value={posInitialPaymentReference} onChange={(e) => setPosInitialPaymentReference(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+                  <span className="mt-1 block font-normal text-amber-700">Reference capture is not proof of payment. This amount remains pending reconciliation.</span>
+                </label>}
+                <p className="mt-1 text-[11px] text-slate-500">Partial cash leaves an outstanding balance. UPI and bank transfers remain pending until an Accountant verifies reconciliation.</p>
               </div>
 
               {/* Submit Button */}
               <Button
                 type="button"
                 onClick={handleSubmitPosVoucher}
-                className="w-full py-3 rounded-xl bg-brand text-white font-extrabold text-xs hover:bg-[var(--brand-hover)] transition-all flex items-center justify-center gap-2 shadow-lg  cursor-pointer"
+                className="w-full py-3 rounded-xl bg-brand text-white font-extrabold text-xs hover:bg-[var(--brand-hover)] transition-all flex items-center justify-center gap-2 shadow-sm  cursor-pointer"
               >
                 <Check className="w-4 h-4 text-emerald-400" />
-                Issue Payout & Print Thermal Slip
+                Record Purchase & Print Inward Slip
               </Button>
             </div>
           </div>
@@ -1196,7 +1421,7 @@ export const MultiChannelInwardScreen: React.FC = () => {
       {/* TAB 3: B2B COMMERCIAL & WEIGHBRIDGE ENTRY DESK */}
       {activeTab === 'B2B_WEIGHBRIDGE' && (
         <div className="space-y-4">
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 p-4 rounded-2xl bg-white border border-slate-200/80 shadow-sm">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 panel p-4">
             <div>
               <h3 className="font-bold text-slate-900 text-lg">Industrial & Commercial Heavy Weighbridge</h3>
               <p className="text-xs text-slate-500 mt-0.5">
@@ -1205,7 +1430,7 @@ export const MultiChannelInwardScreen: React.FC = () => {
             </div>
             <Button
               onClick={() => setIsB2BModalOpen(true)}
-              className="px-4 py-2 rounded-xl bg-brand text-white font-bold text-xs hover:bg-[var(--brand-hover)] transition-all flex items-center gap-2 cursor-pointer shadow-md"
+              className="px-4 py-2 rounded-xl bg-brand text-white font-bold text-xs hover:bg-[var(--brand-hover)] transition-all flex items-center gap-2 cursor-pointer shadow-sm"
             >
               <Truck className="w-4 h-4 text-amber-400" />
               New Truck Weighbridge Entry
@@ -1213,13 +1438,13 @@ export const MultiChannelInwardScreen: React.FC = () => {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div className="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-sm">
+            <div className="panel p-4">
               <span className="text-[11px] font-bold text-slate-500 uppercase">Gross Truck Weighbridge</span>
               <div className="text-2xl font-bold text-slate-900 mt-1">100 T Platform</div>
               <p className="text-xs text-slate-400 mt-1">Certified Pitless Electronic Scale (±5 kg tolerance)</p>
             </div>
 
-            <div className="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-sm">
+            <div className="panel p-4">
               <span className="text-[11px] font-bold text-slate-500 uppercase">Standard Formula</span>
               <div className="text-xs font-mono font-bold text-emerald-700 bg-emerald-50 p-2 rounded-lg mt-1 border border-emerald-200">
                 Net Bulk Scrap = Gross Truck Wt - Tare Empty Truck Wt
@@ -1227,7 +1452,7 @@ export const MultiChannelInwardScreen: React.FC = () => {
               <p className="text-[11px] text-slate-400 mt-1">Auto-calculated upon second axle weigh-out</p>
             </div>
 
-            <div className="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-sm">
+            <div className="panel p-4">
               <span className="text-[11px] font-bold text-slate-500 uppercase">Tax & Invoicing</span>
               <div className="text-xs font-semibold text-slate-700 mt-1">
                 Reverse Charge 18% GST • 0.1% TDS Under Sec 194Q
@@ -1237,7 +1462,7 @@ export const MultiChannelInwardScreen: React.FC = () => {
           </div>
 
           {/* B2B Filtered Table */}
-          <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+          <div className="panel overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
@@ -1305,7 +1530,7 @@ export const MultiChannelInwardScreen: React.FC = () => {
       {/* TAB 4: DAILY INWARD RECONCILER */}
       {activeTab === 'RECONCILER' && (
         <div className="space-y-4">
-          <div className="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div className="panel p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
             <div>
               <h3 className="font-bold text-slate-900 text-lg">Evening Shift Scrap Dump Reconciler</h3>
               <p className="text-xs text-slate-500 mt-0.5">
@@ -1319,7 +1544,7 @@ export const MultiChannelInwardScreen: React.FC = () => {
             </div>
           </div>
 
-          <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+          <div className="panel overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
@@ -1414,10 +1639,13 @@ export const MultiChannelInwardScreen: React.FC = () => {
         </div>
       )}
 
+      {activeTab === 'YARD_MANAGEMENT' && <YardInventoryManagementScreen />}
+      {activeTab === 'SUPPLIERS' && <YardSupplierManagementScreen />}
+
       {/* --- MODAL 1: 3-INCH ESC/POS THERMAL RECEIPT VOUCHER PREVIEW --- */}
       {thermalSlipRecord && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60  p-4">
-          <DialogSurface onClose={() => setThermalSlipRecord(null)} label="Multi Channel Inward" className="w-full max-w-md bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-200 flex flex-col max-h-[92vh]">
+          <DialogSurface onClose={() => setThermalSlipRecord(null)} label="Multi Channel Inward" className="w-full max-w-md bg-white rounded-md shadow-sm border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-200 flex flex-col max-h-[92vh]">
             {/* Modal Header */}
             <div className="p-4 bg-slate-900 text-white flex items-center justify-between">
               <div className="flex items-center gap-2">
@@ -1534,7 +1762,7 @@ export const MultiChannelInwardScreen: React.FC = () => {
                   window.print();
                   showToast('Sent print job to default receipt printer.');
                 }}
-                className="flex-1 py-2.5 rounded-xl bg-brand text-white font-bold text-xs hover:bg-[var(--brand-hover)] transition-all flex items-center justify-center gap-2 cursor-pointer shadow-md"
+                className="flex-1 py-2.5 rounded-xl bg-brand text-white font-bold text-xs hover:bg-[var(--brand-hover)] transition-all flex items-center justify-center gap-2 cursor-pointer shadow-sm"
               >
                 <Printer className="w-4 h-4" />
                 Print Thermal Slip
@@ -1554,7 +1782,7 @@ export const MultiChannelInwardScreen: React.FC = () => {
       {/* --- MODAL 2: B2B TRUCK WEIGHBRIDGE INTAKE MODAL --- */}
       {isB2BModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60  p-4">
-          <DialogSurface onClose={() => setIsB2BModalOpen(false)} label="Industrial Truck Weighbridge Entry" className="w-full max-w-lg bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+          <DialogSurface onClose={() => setIsB2BModalOpen(false)} label="Industrial Truck Weighbridge Entry" className="w-full max-w-lg bg-white rounded-md shadow-sm border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-200">
             <div className="p-5 bg-brand text-white flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <Truck className="w-5 h-5 text-amber-400" />
@@ -1612,7 +1840,7 @@ export const MultiChannelInwardScreen: React.FC = () => {
               </div>
 
               {/* Weighbridge Axle Scales */}
-              <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
+              <div className="p-4 rounded-md bg-slate-50 border border-slate-200 space-y-3">
                 <span className="text-[11px] font-bold text-slate-500 uppercase block">
                   Weighbridge Axle Scale Readings (kg)
                 </span>
@@ -1691,7 +1919,7 @@ export const MultiChannelInwardScreen: React.FC = () => {
               </Button>
               <Button
                 onClick={handleSubmitB2bWeighbridge}
-                className="px-5 py-2 rounded-xl bg-brand text-white font-bold text-xs hover:bg-[var(--brand-hover)] transition-all cursor-pointer shadow-md"
+                className="px-5 py-2 rounded-xl bg-brand text-white font-bold text-xs hover:bg-[var(--brand-hover)] transition-all cursor-pointer shadow-sm"
               >
                 Record Weighbridge Entry
               </Button>

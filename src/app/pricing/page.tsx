@@ -2,12 +2,12 @@
 
 import React from 'react';
 import { AdminAppShell } from '../../components/layout/AdminAppShell';
-import { RatesAndMarginScreen } from '../../components/rates/RatesAndMarginScreen';
+import { ScrapManagementScreen } from '../../components/rates/ScrapManagementScreen';
 
 export default function PricingPage() {
   return (
     <AdminAppShell>
-      <RatesAndMarginScreen />
+      <ScrapManagementScreen />
     </AdminAppShell>
   );
 }

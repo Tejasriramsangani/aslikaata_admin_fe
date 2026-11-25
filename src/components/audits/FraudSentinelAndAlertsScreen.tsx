@@ -160,7 +160,7 @@ export const FraudSentinelAndAlertsScreen: React.FC = () => {
     <div className="space-y-6">
       {/* Toast Notification */}
       {toastMessage && (
-        <div className="fixed top-20 right-8 z-50 flex items-center gap-3 px-5 py-3 rounded-xl bg-slate-900 text-white text-xs font-semibold shadow-2xl border border-emerald-500/40 animate-in fade-in slide-in-from-top-4 duration-200">
+        <div className="fixed top-20 right-8 z-50 flex items-center gap-3 px-5 py-3 rounded-xl bg-slate-900 text-white text-xs font-semibold shadow-sm border border-emerald-500/40 animate-in fade-in slide-in-from-top-4 duration-200">
           <Sparkles className="w-4 h-4 text-emerald-400" />
           <span>{toastMessage}</span>
         </div>
@@ -170,7 +170,7 @@ export const FraudSentinelAndAlertsScreen: React.FC = () => {
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-3">
-            <div className="p-2.5 rounded-2xl bg-rose-50 border border-rose-200/80 text-rose-700">
+            <div className="p-2.5 rounded-md bg-rose-50 border border-rose-200/80 text-rose-700">
               <ShieldAlert className="w-6 h-6" />
             </div>
             <div>
@@ -198,46 +198,46 @@ export const FraudSentinelAndAlertsScreen: React.FC = () => {
       </div>
 
       {/* KPI Summary Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <div className="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-sm">
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
+        <div className="panel p-4">
           <div className="flex items-center justify-between text-slate-500 mb-1">
             <span className="text-[11px] font-bold uppercase tracking-wider">Open Anomalies</span>
             <AlertTriangle className="w-4 h-4 text-amber-500" />
           </div>
-          <div className="text-2xl font-bold text-amber-600">{metrics.openCount} Alerts</div>
+          <div className="font-mono text-xl font-semibold text-amber-600">{metrics.openCount} Alerts</div>
           <div className="text-[11px] text-slate-400 mt-1">Requires supervisor action</div>
         </div>
 
-        <div className="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-sm">
+        <div className="panel p-4">
           <div className="flex items-center justify-between text-slate-500 mb-1">
             <span className="text-[11px] font-bold uppercase tracking-wider">Critical Violations</span>
             <ShieldAlert className="w-4 h-4 text-rose-600" />
           </div>
-          <div className="text-2xl font-bold text-rose-700">{metrics.criticalCount} Critical</div>
+          <div className="font-mono text-xl font-semibold text-rose-700">{metrics.criticalCount} Critical</div>
           <div className="text-[11px] text-rose-600/80 mt-1">Weight shortages &gt; 2.5%</div>
         </div>
 
-        <div className="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-sm">
+        <div className="panel p-4">
           <div className="flex items-center justify-between text-slate-500 mb-1">
             <span className="text-[11px] font-bold uppercase tracking-wider">Potential Leakage Risk</span>
             <Banknote className="w-4 h-4 text-emerald-600" />
           </div>
-          <div className="text-2xl font-bold text-slate-900">{metrics.totalRisk}</div>
+          <div className="font-mono text-xl font-semibold text-slate-900">{metrics.totalRisk}</div>
           <div className="text-[11px] text-slate-400 mt-1">Quantified cash/material exposure</div>
         </div>
 
-        <div className="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-sm">
+        <div className="panel p-4">
           <div className="flex items-center justify-between text-slate-500 mb-1">
             <span className="text-[11px] font-bold uppercase tracking-wider">Audit Resolution Rate</span>
             <ShieldCheck className="w-4 h-4 text-blue-600" />
           </div>
-          <div className="text-2xl font-bold text-blue-700">{metrics.resolutionRate}%</div>
+          <div className="font-mono text-xl font-semibold text-blue-700">{metrics.resolutionRate}%</div>
           <div className="text-[11px] text-slate-400 mt-1">Resolved within 24h</div>
         </div>
       </div>
 
       {/* Filter Bar */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 p-3.5 rounded-2xl bg-white border border-slate-200/80 shadow-sm">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 p-3.5 rounded-md bg-white border border-slate-200/80 shadow-sm">
         <div className="flex items-center gap-2">
           <span className="text-xs font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1.5">
             <Filter className="w-3.5 h-3.5 text-slate-400" />
@@ -269,7 +269,7 @@ export const FraudSentinelAndAlertsScreen: React.FC = () => {
       </div>
 
       {/* Alerts Table */}
-      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+      <div className="panel overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse text-xs">
             <thead>
@@ -346,7 +346,7 @@ export const FraudSentinelAndAlertsScreen: React.FC = () => {
       {/* MODAL: INVESTIGATE ANOMALY */}
       {activeModalAlert && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60  p-4">
-          <DialogSurface onClose={() => setActiveModalAlert(null)} label="Investigate Anomaly Record" className="w-full max-w-md bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+          <DialogSurface onClose={() => setActiveModalAlert(null)} label="Investigate Anomaly Record" className="w-full max-w-md bg-white rounded-md shadow-sm border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-200">
             <div className="p-5 bg-slate-900 text-white flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <ShieldAlert className="w-5 h-5 text-rose-400" />
@@ -361,7 +361,7 @@ export const FraudSentinelAndAlertsScreen: React.FC = () => {
             </div>
 
             <div className="p-5 space-y-4 text-xs">
-              <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 space-y-1">
+              <div className="p-3.5 rounded-md bg-rose-50 border border-rose-200 space-y-1">
                 <div className="flex justify-between font-bold text-rose-950">
                   <span>{activeModalAlert.title}</span>
                   <span className="font-mono text-rose-700">{activeModalAlert.severity}</span>
@@ -410,7 +410,7 @@ export const FraudSentinelAndAlertsScreen: React.FC = () => {
                 </Button>
                 <Button
                   onClick={() => handleAcknowledgeAlert(activeModalAlert.id)}
-                  className="px-4 py-2 rounded-xl bg-slate-900 text-white font-bold text-xs hover:bg-slate-800 transition-all cursor-pointer shadow-md"
+                  className="px-4 py-2 rounded-xl bg-slate-900 text-white font-bold text-xs hover:bg-slate-800 transition-all cursor-pointer shadow-sm"
                 >
                   Mark Investigating
                 </Button>

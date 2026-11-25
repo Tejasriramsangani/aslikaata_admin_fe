@@ -3,33 +3,23 @@
 import { Button, DialogSurface } from '../ui';
 import React, { useState, useEffect, useMemo } from 'react';
 import {
-  TrendingUp,
-  TrendingDown,
-  DollarSign,
-  Percent,
   Plus,
   Minus,
   Sparkles,
-  RefreshCw,
   Send,
-  Eye,
   History,
   SlidersHorizontal,
   CheckCircle2,
-  AlertCircle,
-  HelpCircle,
-  ArrowRight,
-  ShieldCheck,
-  Scale,
   X,
   Smartphone,
-  ExternalLink,
 } from 'lucide-react';
 import { adminApiClient } from '../../lib/api-client';
 import { MarketRatesPanel } from './MarketRatesPanel';
 
 export interface ScrapProductRateRow {
   productId: string;
+  activeRateId?: string;
+  version: string;
   categoryId: string;
   categoryName: string;
   name: string;
@@ -61,7 +51,14 @@ interface AdminCategoryRow {
   emoji: string;
   isActive: boolean;
   productCount: number;
+  updatedAt: string;
 }
+
+type AdminCatalogRate = { id?: string; pricingModel?: 'FIXED_PER_KG' | 'FIXED_PER_PIECE' | 'RANGE_PER_PIECE'; ratePerKgPaise?: number; marketBenchmarkRatePaise?: number; marginType?: string; marginDeltaPaise?: number; effectiveFrom?: string };
+type AdminCatalogProduct = { id: string; name: string; code?: string; emoji?: string; pricingModel?: 'FIXED_PER_KG' | 'FIXED_PER_PIECE' | 'RANGE_PER_PIECE'; isActive?: boolean; updatedAt?: string; activeRate?: AdminCatalogRate | null };
+type AdminCatalogCategory = { id: string; name: string; emoji?: string; isActive?: boolean; updatedAt: string; products?: AdminCatalogProduct[] };
+type RateHistoryRow = { _id?: string; id?: string; ratePerKg?: number; ratePerKgRupees?: number; marketBenchmarkRateRupees?: number; effectiveFrom?: string; effectiveTo?: string | null; createdById?: string; reason?: string; updatedBy?: { name?: string }; userName?: string; createdAt?: string };
+const errorMessage = (error: unknown, fallback: string) => error instanceof Error ? error.message : fallback;
 
 export const RatesAndMarginScreen: React.FC = () => {
   const [ratesList, setRatesList] = useState<ScrapProductRateRow[]>([]);
@@ -70,24 +67,32 @@ export const RatesAndMarginScreen: React.FC = () => {
   const [isSimulatorOpen, setIsSimulatorOpen] = useState(false);
   const [activeHistoryItem, setActiveHistoryItem] = useState<ScrapProductRateRow | null>(null);
   const [isBulkAdjustOpen, setIsBulkAdjustOpen] = useState(false);
-  const [bulkCategory, setBulkCategory] = useState<string>('Metal');
+  const [bulkCategory, setBulkCategory] = useState<string>('');
   const [bulkDeltaRupees, setBulkDeltaRupees] = useState<number>(-2.0);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [isBroadcasting, setIsBroadcasting] = useState(false);
-  const [rateHistory, setRateHistory] = useState<any[]>([]);
+  const [rateHistory, setRateHistory] = useState<RateHistoryRow[]>([]);
   const [loadError, setLoadError] = useState('');
   const [reloadKey, setReloadKey] = useState(0);
+  const bulkCategories = categoryRows.filter((category) => ratesList.some((row) => row.categoryId === category.id));
+  const bulkCategoryId = bulkCategories.some((category) => category.id === bulkCategory)
+    ? bulkCategory
+    : bulkCategories[0]?.id || '';
 
   // Dynamic live rate fetching from NestJS backend
   useEffect(() => {
     const fetchLiveRates = async () => {
       try {
         // Admin catalog = every category/product (including hidden) + full margin detail.
-        const res = await adminApiClient.get('/admin/catalog');
+        const res = await adminApiClient.get<AdminCatalogCategory[]>('/admin/catalog');
         if (res.success && Array.isArray(res.data)) {
           const mapped: ScrapProductRateRow[] = res.data
-            .map((cat: any) =>
-              (cat.products || []).map((prod: any) => {
+            .map((cat) =>
+              (cat.products || [])
+                // This legacy margin editor is per-KG only. Unit-aware piece rates
+                // are managed in Categories & rates and must not appear as ₹0/kg.
+                .filter((prod) => (prod.pricingModel || prod.activeRate?.pricingModel || 'FIXED_PER_KG') === 'FIXED_PER_KG')
+                .map((prod) => {
                 const rate = prod.activeRate || {};
                 const customerRate = Number(rate.ratePerKgPaise ?? 0) / 100;
                 const storedBenchmark = Number(rate.marketBenchmarkRatePaise ?? 0) / 100;
@@ -103,9 +108,12 @@ export const RatesAndMarginScreen: React.FC = () => {
                   storedBenchmark > 0 && deltaRaw !== 0
                     ? Math.abs(isPercent ? deltaRaw : deltaRaw / 100)
                     : Math.abs(benchmark - customerRate);
+                const updatedAtValue = prod.updatedAt || rate.effectiveFrom;
 
                 return {
                   productId: String(prod.id),
+                  activeRateId: rate.id ? String(rate.id) : undefined,
+                  version: prod.updatedAt || '',
                   categoryId: String(cat.id),
                   categoryName: cat.name || 'General',
                   name: prod.name,
@@ -114,7 +122,7 @@ export const RatesAndMarginScreen: React.FC = () => {
                   marketBenchmarkRateRupees: benchmark,
                   marketName: '—',
                   lastMarketSync: rate.effectiveFrom || '—',
-                  marginMode: isPercent ? 'PERCENTAGE' : 'FLAT',
+                  marginMode: isPercent ? 'PERCENTAGE' as const : 'FLAT' as const,
                   marginDirection,
                   marginValue: margin,
                   calculatedCustomerRateRupees: customerRate,
@@ -123,8 +131,8 @@ export const RatesAndMarginScreen: React.FC = () => {
                   isActive: prod.isActive !== false,
                   categoryActive: cat.isActive !== false,
                   historyCount: 0,
-                  updatedAt: rate.effectiveFrom
-                    ? new Date(rate.effectiveFrom).toLocaleDateString()
+                  updatedAt: updatedAtValue
+                    ? new Date(updatedAtValue).toLocaleDateString()
                     : '—',
                 };
               }),
@@ -132,12 +140,13 @@ export const RatesAndMarginScreen: React.FC = () => {
             .flat();
 
           setCategoryRows(
-            res.data.map((cat: any) => ({
+            res.data.map((cat) => ({
               id: String(cat.id),
               name: cat.name,
               emoji: cat.emoji || '📦',
               isActive: cat.isActive !== false,
               productCount: (cat.products || []).length,
+              updatedAt: cat.updatedAt,
             })),
           );
           setRatesList(mapped);
@@ -145,9 +154,9 @@ export const RatesAndMarginScreen: React.FC = () => {
           setRatesList([]);
           setLoadError(res.error || 'Unable to load catalog rates.');
         }
-      } catch (err: any) {
+      } catch (err: unknown) {
         setRatesList([]);
-        setLoadError(err.message || 'Unable to load catalog rates.');
+        setLoadError(errorMessage(err, 'Unable to load catalog rates.'));
       }
     };
 
@@ -208,12 +217,13 @@ export const RatesAndMarginScreen: React.FC = () => {
     const next = !cat.isActive;
     const res = await adminApiClient.patch(`/admin/catalog/categories/${cat.id}`, {
       isActive: next,
+      expectedUpdatedAt: cat.updatedAt,
     });
     if (!res.success) {
       showToast(`Could not update ${cat.name}: ${res.error || 'Backend rejected update'}`);
       return;
     }
-    setCategoryRows((prev) => prev.map((c) => (c.id === cat.id ? { ...c, isActive: next } : c)));
+    setCategoryRows((prev) => prev.map((c) => (c.id === cat.id ? { ...c, isActive: next, updatedAt: res.data?.updatedAt || c.updatedAt } : c)));
     setRatesList((prev) =>
       prev.map((row) => (row.categoryId === cat.id ? { ...row, categoryActive: next } : row)),
     );
@@ -225,13 +235,14 @@ export const RatesAndMarginScreen: React.FC = () => {
     const next = !row.isActive;
     const res = await adminApiClient.patch(`/admin/catalog/products/${row.productId}`, {
       isActive: next,
+      expectedUpdatedAt: row.version,
     });
     if (!res.success) {
       showToast(`Could not update ${row.name}: ${res.error || 'Backend rejected update'}`);
       return;
     }
     setRatesList((prev) =>
-      prev.map((item) => (item.productId === row.productId ? { ...item, isActive: next } : item)),
+      prev.map((item) => (item.productId === row.productId ? { ...item, isActive: next, version: res.data?.updatedAt || item.version } : item)),
     );
     showToast(`${row.name} ${next ? 'is now visible' : 'hidden'} in customer & employee apps.`);
   };
@@ -242,6 +253,8 @@ export const RatesAndMarginScreen: React.FC = () => {
     try {
       const res = await adminApiClient.post('/admin/catalog/rates', {
         productId: row.productId,
+        expectedRateId: row.activeRateId,
+        pricingUnit: 'KG',
         ratePerKg: ratePaise,
         marketBenchmarkRate: Math.round(row.marketBenchmarkRateRupees * 100),
         marginDelta: Math.round(
@@ -253,11 +266,12 @@ export const RatesAndMarginScreen: React.FC = () => {
 
       if (res.success) {
         showToast(`Saved ${row.name}: ₹${row.calculatedCustomerRateRupees.toFixed(2)}/kg`);
+        setReloadKey((value) => value + 1);
       } else {
         showToast(`Failed to save ${row.name}: ${res.error || 'Backend rejected update'}`);
       }
-    } catch (err: any) {
-      showToast(`Failed to save ${row.name}: ${err.message || 'Network error'}`);
+    } catch (err: unknown) {
+      showToast(`Failed to save ${row.name}: ${errorMessage(err, 'Network error')}`);
     }
   };
 
@@ -274,7 +288,7 @@ export const RatesAndMarginScreen: React.FC = () => {
   // Bulk category adjustment handler
   const handleApplyBulkCategoryAdjustment = async () => {
     const matching = ratesList.filter(
-      (item) => item.categoryName.toLowerCase() === bulkCategory.toLowerCase(),
+      (item) => item.categoryId === bulkCategoryId,
     );
     const adjusted = matching.map((item) => {
         const newMargin = Math.abs(bulkDeltaRupees);
@@ -293,6 +307,8 @@ export const RatesAndMarginScreen: React.FC = () => {
       for (const row of adjusted) {
         const res = await adminApiClient.post('/admin/catalog/rates', {
           productId: row.productId,
+          expectedRateId: row.activeRateId,
+          pricingUnit: 'KG',
           ratePerKg: Math.round(row.calculatedCustomerRateRupees * 100),
           marketBenchmarkRate: Math.round(row.marketBenchmarkRateRupees * 100),
           marginDelta: Math.round(bulkDeltaRupees * 100),
@@ -303,12 +319,13 @@ export const RatesAndMarginScreen: React.FC = () => {
       setRatesList((prev) =>
         prev.map((item) => adjusted.find((row) => row.productId === item.productId) || item),
       );
-    } catch (err: any) {
-      showToast(err.message || 'Bulk rate update failed.');
+      setReloadKey((value) => value + 1);
+    } catch (err: unknown) {
+      showToast(errorMessage(err, 'Bulk rate update failed.'));
       return;
     }
     setIsBulkAdjustOpen(false);
-    showToast(`Saved ${matching.length} ${bulkCategory} rates.`);
+    showToast(`Saved ${matching.length} ${categoryRows.find((category) => category.id === bulkCategoryId)?.name || 'category'} rates.`);
   };
 
   // Filtered rows
@@ -352,15 +369,15 @@ export const RatesAndMarginScreen: React.FC = () => {
     <div className="space-y-6 pb-20 animate-in fade-in duration-200">
       {/* Toast Notification Banner */}
       {toastMessage && (
-        <div className="fixed top-20 right-6 z-50 bg-brand text-white px-5 py-3 rounded-2xl shadow-2xl border border-emerald-400 flex items-center gap-3 animate-in slide-in-from-top-4">
+        <div className="fixed top-20 right-6 z-50 bg-brand text-white px-5 py-3 rounded-md shadow-sm border border-emerald-400 flex items-center gap-3 animate-in slide-in-from-top-4">
           <CheckCircle2 className="w-5 h-5 text-brand shrink-0" />
           <span className="text-xs font-bold tracking-wide">{toastMessage}</span>
         </div>
       )}
 
       {/* Top Banner: Market Commodity Spot Ticker & Controls */}
-      <div className="bg-white rounded-3xl p-6 border border-slate-200/90 shadow-sm relative overflow-hidden">
-        <div className="flex flex-col xl:flex-row items-start xl:items-center justify-between gap-6 pb-6 border-b border-slate-100">
+      <div className="bg-white rounded-md p-4 md:p-5 border border-border shadow-sm relative overflow-hidden">
+        <div className="flex flex-col xl:flex-row items-start xl:items-center justify-between gap-4 pb-4 border-b border-border">
           <div className="space-y-1">
             <div className="flex items-center gap-2">
               <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-800 bg-emerald-50 px-3 py-0.5 rounded-full border border-emerald-200 flex items-center gap-1.5">
@@ -371,7 +388,7 @@ export const RatesAndMarginScreen: React.FC = () => {
                 Formula: Market Rate ± Margin = Customer Rate
               </span>
             </div>
-            <h2 className="text-2xl md:text-2xl font-bold text-slate-900 tracking-tight">
+            <h2 className="text-xl font-bold text-slate-900 tracking-tight">
               Scrap Rates & Profit Margin Architecture
             </h2>
             <p className="text-xs text-slate-500 max-w-2xl leading-relaxed">
@@ -400,7 +417,7 @@ export const RatesAndMarginScreen: React.FC = () => {
             <Button
               onClick={handleBroadcastToApps}
               disabled={isBroadcasting}
-              className="px-4 py-2.5 rounded-xl bg-brand hover:bg-[var(--brand-hover)] text-white font-bold text-xs flex items-center gap-2 shadow-lg  transition-all cursor-pointer"
+              className="px-4 py-2.5 rounded-xl bg-brand hover:bg-[var(--brand-hover)] text-white font-bold text-xs flex items-center gap-2 shadow-sm  transition-all cursor-pointer"
             >
               <Send className={`w-3.5 h-3.5 ${isBroadcasting ? 'animate-spin' : ''}`} />
               <span>{isBroadcasting ? 'Saving...' : 'Confirm Rates Saved'}</span>
@@ -409,8 +426,8 @@ export const RatesAndMarginScreen: React.FC = () => {
         </div>
 
         {/* 4 Operations KPI Cards */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 pt-6">
-          <div className="p-4 rounded-2xl bg-slate-50/80 border border-slate-200/80">
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 pt-4">
+          <div className="p-4 rounded-md bg-white border border-border">
             <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">
               Active Catalog Products
             </span>
@@ -421,7 +438,7 @@ export const RatesAndMarginScreen: React.FC = () => {
             <span className="text-[11px] text-slate-500 mt-1 block">{categoryRows.filter((c) => c.isActive).length} Categories Live</span>
           </div>
 
-          <div className="p-4 rounded-2xl bg-emerald-50/60 border border-emerald-100">
+          <div className="p-4 rounded-md bg-emerald-50/60 border border-emerald-100">
             <span className="text-[11px] font-bold text-emerald-700 uppercase tracking-wider block">
               Avg Gross Margin Spread
             </span>
@@ -432,7 +449,7 @@ export const RatesAndMarginScreen: React.FC = () => {
             <span className="text-[11px] text-emerald-800/80 mt-1 block">Smelter Sale vs Customer Buy</span>
           </div>
 
-          <div className="p-4 rounded-2xl bg-blue-50/60 border border-blue-100">
+          <div className="p-4 rounded-md bg-blue-50/60 border border-blue-100">
             <span className="text-[11px] font-bold text-blue-700 uppercase tracking-wider block">
               Est. Daily Intake Run Rate
             </span>
@@ -442,7 +459,7 @@ export const RatesAndMarginScreen: React.FC = () => {
             <span className="text-[11px] text-blue-700 mt-1 block">Across Doorstep & Gate Walk-ins</span>
           </div>
 
-          <div className="p-4 rounded-2xl bg-amber-50/60 border border-amber-100">
+          <div className="p-4 rounded-md bg-amber-50/60 border border-amber-100">
             <span className="text-[11px] font-bold text-amber-700 uppercase tracking-wider block">
               Projected Daily Gross Profit
             </span>
@@ -461,7 +478,7 @@ export const RatesAndMarginScreen: React.FC = () => {
       />
 
       {/* Catalog Visibility: choose which scrap types customers & employees can see */}
-      <div className="bg-white rounded-3xl p-5 border border-slate-200/90 shadow-sm">
+      <div className="bg-white rounded-md p-5 border border-slate-200/90 shadow-sm">
         <div className="flex items-center justify-between gap-3 flex-wrap">
           <div>
             <h3 className="text-lg font-bold text-slate-900">Scrap Type Visibility</h3>
@@ -493,7 +510,7 @@ export const RatesAndMarginScreen: React.FC = () => {
             return (
               <div
                 key={cat.id}
-                className={`rounded-2xl border p-3 transition-all ${
+                className={`rounded-md border p-3 transition-all ${
                   cat.isActive
                     ? 'bg-emerald-50/50 border-emerald-200'
                     : 'bg-slate-50 border-slate-200'
@@ -600,7 +617,7 @@ export const RatesAndMarginScreen: React.FC = () => {
               onClick={() => setSelectedCategoryTab(tab.id)}
               className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer shrink-0 ${
                 selectedCategoryTab === tab.id
-                  ? 'bg-brand text-white shadow-md '
+                  ? 'bg-brand text-white shadow-sm '
                   : 'bg-white text-slate-600 hover:bg-slate-100 border border-slate-200/90'
               }`}
             >
@@ -616,7 +633,7 @@ export const RatesAndMarginScreen: React.FC = () => {
       </div>
 
       {/* Main Dynamic Margin Engine Table */}
-      <div className="bg-white rounded-3xl border border-slate-200/90 shadow-sm overflow-hidden">
+      <div className="bg-white rounded-md border border-slate-200/90 shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs border-collapse">
             <thead>
@@ -865,7 +882,7 @@ export const RatesAndMarginScreen: React.FC = () => {
       {/* Floating / Sliding Customer App Preview Simulator Drawer */}
       {isSimulatorOpen && (
         <div className="fixed inset-0 z-50 bg-slate-950/60  flex items-center justify-end animate-in fade-in">
-          <DialogSurface onClose={() => setIsSimulatorOpen(false)} label="Customer App Rate Preview" className="bg-white w-full max-w-md h-full shadow-2xl border-l border-slate-200 flex flex-col p-6 overflow-y-auto">
+          <DialogSurface onClose={() => setIsSimulatorOpen(false)} label="Customer App Rate Preview" className="bg-white w-full max-w-md h-full shadow-sm border-l border-slate-200 flex flex-col p-6 overflow-y-auto">
             <div className="flex items-center justify-between pb-4 border-b border-slate-100">
               <div className="flex items-center gap-2">
                 <Smartphone className="w-5 h-5 text-emerald-800" />
@@ -884,11 +901,11 @@ export const RatesAndMarginScreen: React.FC = () => {
             </div>
 
             {/* Mobile App Canvas Preview Frame */}
-            <div className="mt-4 p-4 rounded-3xl bg-canvas border-2 border-slate-200 space-y-4">
+            <div className="mt-4 p-4 rounded-md bg-canvas border-2 border-slate-200 space-y-4">
               <div className="flex items-center justify-between pb-2 border-b border-slate-200/60">
                 <div className="flex items-center gap-1.5">
                   <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
-                  <span className="text-xs font-bold text-brand">TODAY'S SCRAP RATES</span>
+                  <span className="text-xs font-bold text-brand">TODAY&apos;S SCRAP RATES</span>
                 </div>
                 <span className="text-[11px] font-bold text-slate-400 bg-white px-2 py-0.5 rounded-full border border-slate-200">
                   Vijayawada Central
@@ -899,7 +916,7 @@ export const RatesAndMarginScreen: React.FC = () => {
                 {filteredProducts.filter((p) => p.isActive && p.categoryActive).slice(0, 7).map((item) => (
                   <div
                     key={item.productId}
-                    className="p-3 rounded-2xl bg-white border border-slate-200/90 shadow-2xs flex items-center justify-between"
+                    className="p-3 rounded-md bg-white border border-slate-200/90 shadow-2xs flex items-center justify-between"
                   >
                     <div className="flex items-center gap-2.5">
                       <span className="text-xl">{item.emoji}</span>
@@ -919,7 +936,7 @@ export const RatesAndMarginScreen: React.FC = () => {
                 ))}
               </div>
 
-              <div className="p-3 rounded-2xl bg-emerald-50 border border-emerald-200 text-center">
+              <div className="p-3 rounded-md bg-emerald-50 border border-emerald-200 text-center">
                 <span className="text-[11px] font-bold text-emerald-900">
                   💡 Digital scale calibrated on every doorstep visit.
                 </span>
@@ -932,7 +949,7 @@ export const RatesAndMarginScreen: React.FC = () => {
                   handleBroadcastToApps();
                   setIsSimulatorOpen(false);
                 }}
-                className="w-full py-3 rounded-2xl bg-brand text-white font-bold text-xs hover:bg-[var(--brand-hover)] transition-all cursor-pointer"
+                className="w-full py-3 rounded-md bg-brand text-white font-bold text-xs hover:bg-[var(--brand-hover)] transition-all cursor-pointer"
               >
                 Confirm Rates Saved
               </Button>
@@ -944,7 +961,7 @@ export const RatesAndMarginScreen: React.FC = () => {
       {/* Rate History Audit Modal */}
       {activeHistoryItem && (
         <div className="fixed inset-0 z-50 bg-slate-950/60  flex items-center justify-center p-4 animate-in fade-in">
-          <DialogSurface onClose={() => setActiveHistoryItem(null)} label="— Rate Revision History" className="bg-white w-full max-w-lg rounded-3xl p-6 shadow-2xl border border-slate-200 max-h-[85vh] flex flex-col">
+          <DialogSurface onClose={() => setActiveHistoryItem(null)} label="— Rate Revision History" className="bg-white w-full max-w-lg rounded-md p-6 shadow-sm border border-slate-200 max-h-[85vh] flex flex-col">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <div className="flex items-center gap-2.5">
                 <span className="text-2xl">{activeHistoryItem.emoji}</span>
@@ -968,7 +985,7 @@ export const RatesAndMarginScreen: React.FC = () => {
 
             <div className="my-4 space-y-3 overflow-y-auto flex-1 pr-1">
               {rateHistory.map((h, i) => (
-                <div key={i} className="p-3 rounded-2xl bg-slate-50 border border-slate-200 text-xs flex items-center justify-between">
+                <div key={i} className="p-3 rounded-md bg-slate-50 border border-slate-200 text-xs flex items-center justify-between">
                   <div>
                     <div className="flex items-center gap-2">
                       <span className="data-value font-bold text-slate-900">₹{Number(
@@ -1003,7 +1020,7 @@ export const RatesAndMarginScreen: React.FC = () => {
       {/* Bulk Category Margin Adjuster Modal */}
       {isBulkAdjustOpen && (
         <div className="fixed inset-0 z-50 bg-slate-950/60  flex items-center justify-center p-4 animate-in fade-in">
-          <DialogSurface onClose={() => setIsBulkAdjustOpen(false)} label="Bulk Category Margin Adjuster" className="bg-white w-full max-w-md rounded-3xl p-6 shadow-2xl border border-slate-200 space-y-4">
+          <DialogSurface onClose={() => setIsBulkAdjustOpen(false)} label="Bulk Category Margin Adjuster" className="bg-white w-full max-w-md rounded-md p-6 shadow-sm border border-slate-200 space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <h3 className="text-lg font-bold text-slate-900 flex items-center gap-2">
                 <SlidersHorizontal className="w-4 h-4 text-emerald-700" />
@@ -1023,14 +1040,13 @@ export const RatesAndMarginScreen: React.FC = () => {
                   Target Scrap Category
                 </label>
                 <select
-                  value={bulkCategory}
+                  value={bulkCategoryId}
                   onChange={(e) => setBulkCategory(e.target.value)}
                   className="w-full p-2.5 rounded-xl border border-slate-200 text-xs font-bold text-slate-900 bg-slate-50 outline-none"
                 >
-                  <option value="Metal">⚙️ Metals (Copper, Brass, Iron, Aluminium)</option>
-                  <option value="Paper">📰 Paper (Newspaper, Cardboard, Books)</option>
-                  <option value="Plastic">🍾 Plastics (PET Bottles, Hard Plastic)</option>
-                  <option value="E-Waste">💻 E-Waste & Batteries</option>
+                  {bulkCategories.map((category) => (
+                    <option key={category.id} value={category.id}>{category.emoji} {category.name}</option>
+                  ))}
                 </select>
               </div>
 
@@ -1063,7 +1079,7 @@ export const RatesAndMarginScreen: React.FC = () => {
               </Button>
               <Button
                 onClick={handleApplyBulkCategoryAdjustment}
-                className="w-1/2 py-2.5 rounded-xl bg-brand text-white font-bold text-xs hover:bg-[var(--brand-hover)] cursor-pointer shadow-md"
+                className="w-1/2 py-2.5 rounded-xl bg-brand text-white font-bold text-xs hover:bg-[var(--brand-hover)] cursor-pointer shadow-sm"
               >
                 Apply to Category
               </Button>

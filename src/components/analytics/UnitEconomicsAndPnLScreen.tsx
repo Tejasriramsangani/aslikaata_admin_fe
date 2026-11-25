@@ -84,7 +84,7 @@ export const UnitEconomicsAndPnLScreen: React.FC = () => {
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-3">
-            <div className="p-2.5 rounded-2xl bg-emerald-50 border border-emerald-200/80 text-brand">
+            <div className="p-2.5 rounded-md bg-emerald-50 border border-emerald-200/80 text-brand">
               <BarChart3 className="w-6 h-6" />
             </div>
             <div>
@@ -131,41 +131,41 @@ export const UnitEconomicsAndPnLScreen: React.FC = () => {
       )}
 
       {/* Financial Executive Summary Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3.5">
-        <div className="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-sm">
+      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
+        <div className="panel p-4">
           <span className="text-[11px] font-bold text-slate-500 uppercase block mb-1">Outward Mill Sales</span>
-          <div className="text-lg font-bold text-slate-900">{financials.totalOutwardRevenue}</div>
+          <div className="font-mono text-lg font-semibold text-slate-900">{financials.totalOutwardRevenue}</div>
           <div className="text-[11px] text-emerald-600 font-bold mt-0.5 flex items-center gap-1">
             <ArrowUpRight className="w-3 h-3" />
             Top-line Gross Inflow
           </div>
         </div>
 
-        <div className="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-sm">
+        <div className="panel p-4">
           <span className="text-[11px] font-bold text-slate-500 uppercase block mb-1">Material Buying Cost</span>
           <div className="text-lg font-bold text-rose-700">{financials.totalMaterialBuyingCost}</div>
           <div className="text-[11px] text-slate-400 mt-0.5">Paid to Scrap Sellers</div>
         </div>
 
-        <div className="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-sm">
+        <div className="panel p-4">
           <span className="text-[11px] font-bold text-slate-500 uppercase block mb-1">Gross Trading Spread</span>
           <div className="text-lg font-bold text-emerald-700">{financials.totalGrossTradingSpread}</div>
           <div className="text-[11px] text-emerald-600 font-semibold mt-0.5">Spread before OPEX</div>
         </div>
 
-        <div className="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-sm">
+        <div className="panel p-4">
           <span className="text-[11px] font-bold text-slate-500 uppercase block mb-1">Operating Overheads</span>
           <div className="text-lg font-bold text-amber-700">{financials.totalOperatingExpenses}</div>
           <div className="text-[11px] text-slate-400 mt-0.5">Fleet + Fuel + Wages</div>
         </div>
 
-        <div className="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-sm">
+        <div className="panel p-4">
           <span className="text-[11px] font-bold text-slate-500 uppercase block mb-1">Net Operating Profit</span>
           <div className="text-lg font-bold text-emerald-800">{financials.netOperatingProfit}</div>
           <div className="text-[11px] text-emerald-600 font-bold mt-0.5">Net Realized EBITDA</div>
         </div>
 
-        <div className="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-sm">
+        <div className="panel p-4">
           <span className="text-[11px] font-bold text-slate-500 uppercase block mb-1">EBITDA Margin %</span>
           <div className="text-lg font-bold text-emerald-700">{financials.netEbitdaMarginPct}</div>
           <div className="text-[11px] text-slate-400 mt-0.5">Overall Unit Efficiency</div>
@@ -174,7 +174,7 @@ export const UnitEconomicsAndPnLScreen: React.FC = () => {
 
       {/* OPEX Cost Breakdown Waterfall */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-        <div className="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-sm">
+        <div className="panel p-4">
           <div className="flex items-center gap-2 text-slate-500 mb-1">
             <Truck className="w-4 h-4 text-amber-600" />
             <span className="text-xs font-bold uppercase">Vehicle Rents</span>
@@ -183,7 +183,7 @@ export const UnitEconomicsAndPnLScreen: React.FC = () => {
           <p className="text-[11px] text-slate-400 mt-1">Own depreciation + Rental vendor contracts</p>
         </div>
 
-        <div className="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-sm">
+        <div className="panel p-4">
           <div className="flex items-center gap-2 text-slate-500 mb-1">
             <Fuel className="w-4 h-4 text-rose-600" />
             <span className="text-xs font-bold uppercase">Fuel & EV Power</span>
@@ -192,7 +192,7 @@ export const UnitEconomicsAndPnLScreen: React.FC = () => {
           <p className="text-[11px] text-slate-400 mt-1">Verified petrol/diesel logs + yard charger power</p>
         </div>
 
-        <div className="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-sm">
+        <div className="panel p-4">
           <div className="flex items-center gap-2 text-slate-500 mb-1">
             <Users className="w-4 h-4 text-blue-600" />
             <span className="text-xs font-bold uppercase">Workforce & Wages</span>
@@ -201,7 +201,7 @@ export const UnitEconomicsAndPnLScreen: React.FC = () => {
           <p className="text-[11px] text-slate-400 mt-1">Daily wages + 50p/kg collector collection incentive</p>
         </div>
 
-        <div className="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-sm">
+        <div className="panel p-4">
           <div className="flex items-center gap-2 text-slate-500 mb-1">
             <TrendingUp className="w-4 h-4 text-emerald-600" />
             <span className="text-xs font-bold uppercase">Route Incidentals</span>
@@ -212,7 +212,7 @@ export const UnitEconomicsAndPnLScreen: React.FC = () => {
       </div>
 
       {/* Category-Wise Realized Margins Table */}
-      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+      <div className="panel overflow-hidden">
         <div className="p-4 border-b border-slate-100 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <FileSpreadsheet className="w-4 h-4 text-brand" />

@@ -36,7 +36,7 @@ export const AdminAppShell: React.FC<{ children: React.ReactNode }> = ({ childre
   }
 
   return (
-    <div className="flex min-h-screen bg-canvas">
+    <div className="flex min-h-screen bg-background">
       <a href="#main-content" className="skip-link">Skip to content</a>
       {/* Fixed Operations Sidebar */}
       <AdminSidebar />
@@ -47,12 +47,12 @@ export const AdminAppShell: React.FC<{ children: React.ReactNode }> = ({ childre
         <AdminTopHeader />
 
         {/* Section Content */}
-        <main id="main-content" tabIndex={-1} className="flex-1 min-w-0 p-4 md:p-6 lg:p-8 max-w-[1440px] w-full mx-auto">
-          {canAccessPath(admin?.role, pathname) ? (
+        <main id="main-content" tabIndex={-1} className="flex-1 min-w-0 p-4 md:p-6">
+          {canAccessPath(admin?.role, pathname, admin?.productAnalyticsRead === true) ? (
             children
           ) : (
-            <div className="max-w-lg mx-auto mt-16 bg-white border border-slate-200 rounded-3xl p-8 text-center shadow-sm space-y-3">
-              <div className="w-12 h-12 mx-auto rounded-2xl bg-amber-50 border border-amber-200 flex items-center justify-center text-amber-700">
+            <div className="max-w-lg mx-auto mt-16 bg-white border border-slate-200 rounded-md p-8 text-center shadow-sm space-y-3">
+              <div className="w-12 h-12 mx-auto rounded-md bg-amber-50 border border-amber-200 flex items-center justify-center text-amber-700">
                 <Lock className="w-6 h-6" />
               </div>
               <h2 className="text-lg font-bold text-slate-900">This screen is not part of your role</h2>

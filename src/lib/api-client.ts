@@ -1,9 +1,36 @@
 /**
  * ASLI KAATA Admin Operations API Client
- * Connects directly to aslikaata_be on http://localhost:4000/api/v1
+ * Uses loopback for local development and the configured HTTPS API in production.
  */
 
-const BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
+const LOCAL_API_URL = 'http://localhost:4000/api/v1';
+const LOCAL_SOCKET_URL = 'http://localhost:4000';
+const PRODUCTION_API_URL = 'https://api.aslikaata.in/api/v1';
+
+function normalizeApiBaseUrl(value: string): string {
+  const base = value.trim().replace(/\/+$/, '').replace(/(?:\/api\/v1)+$/i, '');
+  return `${base}/api/v1`;
+}
+
+const CONFIGURED_API_URL = normalizeApiBaseUrl(
+  process.env.NEXT_PUBLIC_API_URL ||
+    (process.env.NODE_ENV === 'development' ? LOCAL_API_URL : PRODUCTION_API_URL),
+);
+
+const getApiBaseUrl = () => {
+  if (typeof window !== 'undefined' && ['localhost', '127.0.0.1', '::1'].includes(window.location.hostname)) {
+    return LOCAL_API_URL;
+  }
+  return CONFIGURED_API_URL;
+};
+
+export function getSocketBaseUrl(): string {
+  if (typeof window !== 'undefined' && ['localhost', '127.0.0.1', '::1'].includes(window.location.hostname)) {
+    return LOCAL_SOCKET_URL;
+  }
+  const configuredSocketUrl = process.env.NEXT_PUBLIC_SOCKET_URL?.trim();
+  return (configuredSocketUrl || getApiBaseUrl()).replace(/(?:\/api\/v1)?\/?$/i, '');
+}
 
 export interface ApiResponse<T = any> {
   success: boolean;
@@ -29,6 +56,9 @@ function extractErrorMessage(json: any, status: number): string {
 }
 
 class AdminApiClient {
+  private serviceLocationId = 'all';
+  public setServiceLocation(id: string) { this.serviceLocationId = id; }
+
   private refreshPromise: Promise<string | null> | null = null;
 
   private isTokenExpired(token: string): boolean {
@@ -87,7 +117,7 @@ class AdminApiClient {
           this.clearTokens();
           return null;
         }
-        const refreshRes = await fetch(`${BASE_URL}/auth/refresh`, {
+        const refreshRes = await fetch(`${getApiBaseUrl()}/auth/refresh`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ refreshToken }),
@@ -125,7 +155,14 @@ class AdminApiClient {
     }
 
     const cleanEndpoint = endpoint.startsWith('/') ? endpoint : `/${endpoint}`;
-    const url = `${BASE_URL}${cleanEndpoint}`;
+    const inventoryRoute = /^\/admin\/operations\/(inward-pickups|inward-vouchers|pickup-receipts|yard-stock|yard-stock-movements|yards|yard-bins|inventory-dashboard|inventory-valuation|inventory-movement-report|inventory-detail-report|inventory-opening-baseline|yard-count-sessions|yard-count-assignees|yard-processing-batches|outward-dispatches|yard-reconciliations|yard-suppliers|yard-purchase-payments|yard-buyers|yard-sales|yard-sale-payments)(?:\/|\?|$)/.test(cleanEndpoint);
+    let routedEndpoint = cleanEndpoint;
+    if (inventoryRoute && method === 'GET' && this.serviceLocationId !== 'all') routedEndpoint += (cleanEndpoint.includes('?') ? '&' : '?') + 'divisionId=' + encodeURIComponent(this.serviceLocationId);
+    if (inventoryRoute && method === 'POST' && body && !/^[a-f\d]{24}$/i.test(String(body.divisionId || ''))) {
+      if (this.serviceLocationId === 'all') return { success: false, data: null as T, error: 'Choose a Service Location before recording inventory.' };
+      body = { ...body, divisionId: this.serviceLocationId };
+    }
+    const url = `${getApiBaseUrl()}${routedEndpoint}`;
 
     const headers: Record<string, string> = {
       'Content-Type': 'application/json',
@@ -141,6 +178,7 @@ class AdminApiClient {
         method,
         headers,
         body: body ? JSON.stringify(body) : undefined,
+        cache: method === 'GET' ? 'no-store' : undefined,
       });
 
       const json = await response.json().catch(() => ({}));
@@ -154,6 +192,7 @@ class AdminApiClient {
               method,
               headers,
               body: body ? JSON.stringify(body) : undefined,
+              cache: method === 'GET' ? 'no-store' : undefined,
             });
             const retryJson = await retryRes.json().catch(() => ({}));
             if (retryRes.ok) {
@@ -209,6 +248,28 @@ class AdminApiClient {
 
   public delete<T = any>(endpoint: string) {
     return this.request<T>(endpoint, 'DELETE');
+  }
+
+  public async downloadCsv(endpoint: string): Promise<{ success: boolean; blob?: Blob; filename?: string; error?: string }> {
+    const token = await this.getValidAccessToken();
+    if (!token) return { success: false, error: 'Your Admin session has expired. Sign in again.' };
+    const cleanEndpoint = endpoint.startsWith('/') ? endpoint : `/${endpoint}`;
+    const route = /^\/admin\/operations\/(inventory-detail-report|inventory-opening-baseline)(?:\/|\?|$)/.test(cleanEndpoint);
+    const routedEndpoint = route && this.serviceLocationId !== 'all' && !/[?&]divisionId=/.test(cleanEndpoint)
+      ? `${cleanEndpoint}${cleanEndpoint.includes('?') ? '&' : '?'}divisionId=${encodeURIComponent(this.serviceLocationId)}`
+      : cleanEndpoint;
+    try {
+      const response = await fetch(`${getApiBaseUrl()}${routedEndpoint}`, { headers: { Authorization: `Bearer ${token}`, Accept: 'text/csv' }, cache: 'no-store' });
+      if (!response.ok) {
+        const json = await response.json().catch(() => ({}));
+        return { success: false, error: extractErrorMessage(json, response.status) };
+      }
+      const disposition = response.headers.get('content-disposition') || '';
+      const filename = disposition.match(/filename="?([^";]+)"?/i)?.[1] || 'yard-inventory-report.csv';
+      return { success: true, blob: await response.blob(), filename };
+    } catch {
+      return { success: false, error: 'Could not download the inventory report.' };
+    }
   }
 }
 

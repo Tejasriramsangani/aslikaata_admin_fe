@@ -156,7 +156,7 @@ export const GenericPhasePlaceholder: React.FC = () => {
 
   return (
     <div className="space-y-6 pb-20 animate-in fade-in duration-200">
-      <div className="bg-white rounded-3xl p-8 border border-slate-200/90 shadow-sm relative overflow-hidden">
+      <div className="bg-white rounded-md p-8 border border-slate-200/90 shadow-sm relative overflow-hidden">
         {/* Background glow accent */}
         <div className="absolute top-0 right-0 w-80 h-80 bg-emerald-50 rounded-full blur-3xl pointer-events-none -z-0 opacity-60" />
 
@@ -187,7 +187,7 @@ export const GenericPhasePlaceholder: React.FC = () => {
               {meta.keyFeatures.map((feat, idx) => (
                 <div
                   key={idx}
-                  className="p-3 rounded-2xl bg-slate-50 border border-slate-200/80 flex items-center gap-2.5 text-xs font-bold text-slate-800"
+                  className="p-3 rounded-md bg-slate-50 border border-slate-200/80 flex items-center gap-2.5 text-xs font-bold text-slate-800"
                 >
                   <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
                   <span>{feat}</span>
@@ -199,7 +199,7 @@ export const GenericPhasePlaceholder: React.FC = () => {
           <div className="pt-4 flex items-center gap-3">
             <Button
               onClick={() => setActiveSection('pricing')}
-              className="px-5 py-3 rounded-2xl bg-brand hover:bg-[var(--brand-hover)] text-white font-bold text-xs flex items-center gap-2 shadow-lg  cursor-pointer transition-all"
+              className="px-5 py-3 rounded-md bg-brand hover:bg-[var(--brand-hover)] text-white font-bold text-xs flex items-center gap-2 shadow-sm  cursor-pointer transition-all"
             >
               <span>Explore Live Scrap Rates Engine (Phase 1)</span>
               <ArrowRight className="w-4 h-4 stroke-[2.5]" />

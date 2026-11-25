@@ -443,15 +443,15 @@ export const FleetManagementScreen: React.FC = () => {
     <div className="space-y-6 pb-20 animate-in fade-in duration-200">
       {/* Toast Banner */}
       {toastMessage && (
-        <div className="fixed top-20 right-6 z-50 bg-brand text-white px-5 py-3 rounded-2xl shadow-2xl border border-emerald-400 flex items-center gap-3 animate-in slide-in-from-top-4">
+        <div className="fixed top-20 right-6 z-50 bg-brand text-white px-5 py-3 rounded-md shadow-sm border border-emerald-400 flex items-center gap-3 animate-in slide-in-from-top-4">
           <CheckCircle2 className="w-5 h-5 text-brand shrink-0" />
           <span className="text-xs font-bold tracking-wide">{toastMessage}</span>
         </div>
       )}
 
       {/* Top Banner: Fleet Logistics Operations & Controls */}
-      <div className="bg-white rounded-3xl p-6 border border-slate-200/90 shadow-sm relative overflow-hidden">
-        <div className="flex flex-col xl:flex-row items-start xl:items-center justify-between gap-6 pb-6 border-b border-slate-100">
+      <div className="bg-white rounded-md p-4 md:p-5 border border-border shadow-sm relative overflow-hidden">
+        <div className="flex flex-col xl:flex-row items-start xl:items-center justify-between gap-4 pb-4 border-b border-border">
           <div className="space-y-1">
             <div className="flex items-center gap-2">
               <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-800 bg-emerald-50 px-3 py-0.5 rounded-full border border-emerald-200 flex items-center gap-1.5">
@@ -462,7 +462,7 @@ export const FleetManagementScreen: React.FC = () => {
                 Rented vs Owned Fleet & Daily Fuel Control
               </span>
             </div>
-            <h2 className="text-2xl md:text-2xl font-bold text-slate-900 tracking-tight">
+            <h2 className="text-xl font-bold text-slate-900 tracking-tight">
               Vehicle Registry, Rental Contracts & Fuel Desk
             </h2>
             <p className="text-xs text-slate-500 max-w-2xl leading-relaxed">
@@ -482,7 +482,7 @@ export const FleetManagementScreen: React.FC = () => {
 
             <Button aria-label="Add"
               onClick={() => setIsAddVehicleOpen(true)}
-              className="px-4 py-2.5 rounded-xl bg-brand hover:bg-[var(--brand-hover)] text-white font-bold text-xs flex items-center gap-2 shadow-lg  transition-all cursor-pointer"
+              className="px-4 py-2.5 rounded-xl bg-brand hover:bg-[var(--brand-hover)] text-white font-bold text-xs flex items-center gap-2 shadow-sm  transition-all cursor-pointer"
             >
               <Plus className="w-4 h-4 stroke-[3]" />
               <span>Register New Vehicle</span>
@@ -491,8 +491,8 @@ export const FleetManagementScreen: React.FC = () => {
         </div>
 
         {/* 4 Fleet Logistics KPIs */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 pt-6">
-          <div className="p-4 rounded-2xl bg-slate-50/80 border border-slate-200/80">
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 pt-4">
+          <div className="p-4 rounded-md bg-white border border-border">
             <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">
               Active Fleet Assets
             </span>
@@ -507,7 +507,7 @@ export const FleetManagementScreen: React.FC = () => {
             </span>
           </div>
 
-          <div className="p-4 rounded-2xl bg-amber-50/60 border border-amber-100">
+          <div className="p-4 rounded-md bg-amber-50/60 border border-amber-100">
             <span className="text-[11px] font-bold text-amber-700 uppercase tracking-wider block">
               Monthly Rental Contracts
             </span>
@@ -517,7 +517,7 @@ export const FleetManagementScreen: React.FC = () => {
             <span className="text-[11px] text-amber-800/80 mt-1 block">Accrued vehicle rent obligations</span>
           </div>
 
-          <div className="p-4 rounded-2xl bg-blue-50/60 border border-blue-100">
+          <div className="p-4 rounded-md bg-blue-50/60 border border-blue-100">
             <span className="text-[11px] font-bold text-blue-700 uppercase tracking-wider block">
               Fuel & Charging Cost
             </span>
@@ -527,7 +527,7 @@ export const FleetManagementScreen: React.FC = () => {
             <span className="text-[11px] text-blue-700 mt-1 block">Avg ~₹1.80 per kg scrap transported</span>
           </div>
 
-          <div className="p-4 rounded-2xl bg-rose-50/60 border border-rose-100">
+          <div className="p-4 rounded-md bg-rose-50/60 border border-rose-100">
             <span className="text-[11px] font-bold text-rose-700 uppercase tracking-wider block">
               Repairs & Maintenance
             </span>
@@ -556,7 +556,7 @@ export const FleetManagementScreen: React.FC = () => {
               onClick={() => setActiveTab(tab.id as any)}
               className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer shrink-0 ${
                 activeTab === tab.id
-                  ? 'bg-brand text-white shadow-md '
+                  ? 'bg-brand text-white shadow-sm '
                   : 'bg-white text-slate-600 hover:bg-slate-100 border border-slate-200/90'
               }`}
             >
@@ -575,7 +575,7 @@ export const FleetManagementScreen: React.FC = () => {
       {activeTab === 'REGISTRY' && (
         <div className="space-y-4">
           {/* Quick Filters */}
-          <div className="flex items-center justify-between gap-4 bg-white p-3 rounded-2xl border border-slate-200/90">
+          <div className="flex items-center justify-between gap-4 bg-white p-3 rounded-md border border-slate-200/90">
             <div className="flex items-center gap-2">
               <span className="text-xs font-bold text-slate-500">Ownership Filter:</span>
               <div className="flex items-center bg-slate-100 p-0.5 rounded-xl border border-slate-200">
@@ -601,7 +601,7 @@ export const FleetManagementScreen: React.FC = () => {
           </div>
 
           {/* Vehicles Table */}
-          <div className="bg-white rounded-3xl border border-slate-200/90 shadow-sm overflow-hidden">
+          <div className="bg-white rounded-md border border-slate-200/90 shadow-sm overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs border-collapse">
                 <thead>
@@ -765,7 +765,7 @@ export const FleetManagementScreen: React.FC = () => {
       {/* SUB-TAB 2: RENTED CONTRACTS LEDGER */}
       {activeTab === 'RENTALS' && (
         <div className="space-y-4">
-          <div className="bg-amber-50/70 border border-amber-200 p-4 rounded-2xl flex items-center justify-between text-xs">
+          <div className="bg-amber-50/70 border border-amber-200 p-4 rounded-md flex items-center justify-between text-xs">
             <div className="flex items-center gap-3">
               <span className="text-2xl">📋</span>
               <div>
@@ -786,7 +786,7 @@ export const FleetManagementScreen: React.FC = () => {
             {vehicles
               .filter((v) => v.ownership === 'RENTED')
               .map((veh) => (
-                <div key={veh.id} className="bg-white rounded-3xl p-5 border border-slate-200/90 shadow-sm space-y-4">
+                <div key={veh.id} className="bg-white rounded-md p-5 border border-slate-200/90 shadow-sm space-y-4">
                   <div className="flex items-center justify-between pb-3 border-b border-slate-100">
                     <div>
                       <span className="text-[11px] font-bold uppercase text-amber-800 bg-amber-50 px-2 py-0.5 rounded-md border border-amber-200">
@@ -830,7 +830,7 @@ export const FleetManagementScreen: React.FC = () => {
       {/* SUB-TAB 3: FUEL & POWER CHARGING LOG */}
       {activeTab === 'FUEL' && (
         <div className="space-y-4">
-          <div className="flex items-center justify-between bg-white p-3 rounded-2xl border border-slate-200/90">
+          <div className="flex items-center justify-between bg-white p-3 rounded-md border border-slate-200/90">
             <span className="text-xs font-bold text-slate-700">Recent Fuel & EV Charging Slips:</span>
             <Button
               onClick={() => setIsLogFuelOpen(true)}
@@ -840,7 +840,7 @@ export const FleetManagementScreen: React.FC = () => {
             </Button>
           </div>
 
-          <div className="bg-white rounded-3xl border border-slate-200/90 shadow-sm overflow-hidden">
+          <div className="bg-white rounded-md border border-slate-200/90 shadow-sm overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs border-collapse">
                 <thead>
@@ -904,7 +904,7 @@ export const FleetManagementScreen: React.FC = () => {
       {/* SUB-TAB 4: MAINTENANCE & REPAIRS */}
       {activeTab === 'MAINTENANCE' && (
         <div className="space-y-4">
-          <div className="bg-white rounded-3xl border border-slate-200/90 shadow-sm overflow-hidden">
+          <div className="bg-white rounded-md border border-slate-200/90 shadow-sm overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs border-collapse">
                 <thead>
@@ -964,7 +964,7 @@ export const FleetManagementScreen: React.FC = () => {
       {/* SUB-TAB 5: INCIDENTALS */}
       {activeTab === 'INCIDENTALS' && (
         <div className="space-y-4">
-          <div className="bg-white rounded-3xl border border-slate-200/90 shadow-sm overflow-hidden">
+          <div className="bg-white rounded-md border border-slate-200/90 shadow-sm overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs border-collapse">
                 <thead>
@@ -1014,7 +1014,7 @@ export const FleetManagementScreen: React.FC = () => {
       {/* DETAILS DRAWER FOR A VEHICLE */}
       {selectedVehicleForDrawer && (
         <div className="fixed inset-0 z-50 bg-slate-950/60  flex items-center justify-end animate-in fade-in">
-          <DialogSurface onClose={() => setSelectedVehicleForDrawer(null)} label="Statutory Compliance Expirations" className="bg-white w-full max-w-md h-full shadow-2xl border-l border-slate-200 flex flex-col p-6 overflow-y-auto space-y-4">
+          <DialogSurface onClose={() => setSelectedVehicleForDrawer(null)} label="Statutory Compliance Expirations" className="bg-white w-full max-w-md h-full shadow-sm border-l border-slate-200 flex flex-col p-6 overflow-y-auto space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <div>
                 <span className="text-[11px] font-bold uppercase text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
@@ -1040,21 +1040,21 @@ export const FleetManagementScreen: React.FC = () => {
                 Statutory Compliance Expirations
               </h4>
               <div className="grid grid-cols-3 gap-2 text-center text-xs">
-                <div className="p-2.5 rounded-2xl bg-slate-50 border border-slate-200">
+                <div className="p-2.5 rounded-md bg-slate-50 border border-slate-200">
                   <span className="text-[11px] font-bold text-slate-400 uppercase block">Fitness (FC)</span>
                   <span className="font-extrabold text-slate-800 text-[11px] block mt-0.5">
                     {selectedVehicleForDrawer.compliance.fitnessValidUntil}
                   </span>
                 </div>
 
-                <div className="p-2.5 rounded-2xl bg-amber-50 border border-amber-200">
+                <div className="p-2.5 rounded-md bg-amber-50 border border-amber-200">
                   <span className="text-[11px] font-bold text-amber-700 uppercase block">Insurance</span>
                   <span className="font-extrabold text-amber-950 text-[11px] block mt-0.5">
                     {selectedVehicleForDrawer.compliance.insuranceValidUntil}
                   </span>
                 </div>
 
-                <div className="p-2.5 rounded-2xl bg-slate-50 border border-slate-200">
+                <div className="p-2.5 rounded-md bg-slate-50 border border-slate-200">
                   <span className="text-[11px] font-bold text-slate-400 uppercase block">PUC Emission</span>
                   <span className="font-extrabold text-slate-800 text-[11px] block mt-0.5">
                     {selectedVehicleForDrawer.compliance.pucValidUntil}
@@ -1064,7 +1064,7 @@ export const FleetManagementScreen: React.FC = () => {
             </div>
 
             {/* Driver & Division */}
-            <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2 text-xs">
+            <div className="p-4 rounded-md bg-slate-50 border border-slate-200 space-y-2 text-xs">
               <span className="text-[11px] font-bold text-slate-400 uppercase block">Assigned Operations</span>
               <div className="flex items-center justify-between">
                 <span className="text-slate-500">Default Driver:</span>
@@ -1082,7 +1082,7 @@ export const FleetManagementScreen: React.FC = () => {
 
             <Button
               onClick={() => setSelectedVehicleForDrawer(null)}
-              className="mt-auto w-full py-3 rounded-2xl bg-brand text-white font-bold text-xs hover:bg-[var(--brand-hover)] cursor-pointer"
+              className="mt-auto w-full py-3 rounded-md bg-brand text-white font-bold text-xs hover:bg-[var(--brand-hover)] cursor-pointer"
             >
               Close Asset Details
             </Button>
@@ -1093,7 +1093,7 @@ export const FleetManagementScreen: React.FC = () => {
       {/* MODAL: REGISTER NEW VEHICLE */}
       {isAddVehicleOpen && (
         <div className="fixed inset-0 z-50 bg-slate-950/60  flex items-center justify-center p-4 animate-in fade-in">
-          <DialogSurface onClose={() => setIsAddVehicleOpen(false)} label="Register New Collection Vehicle" className="bg-white w-full max-w-md rounded-3xl p-6 shadow-2xl border border-slate-200 space-y-4">
+          <DialogSurface onClose={() => setIsAddVehicleOpen(false)} label="Register New Collection Vehicle" className="bg-white w-full max-w-md rounded-md p-6 shadow-sm border border-slate-200 space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <h3 className="text-lg font-bold text-slate-900 flex items-center gap-2">
                 <Truck className="w-4 h-4 text-emerald-800" />
@@ -1159,7 +1159,7 @@ export const FleetManagementScreen: React.FC = () => {
               </div>
 
               {newOwnership === 'RENTED' && (
-                <div className="p-3 rounded-2xl bg-amber-50/70 border border-amber-200 space-y-2">
+                <div className="p-3 rounded-md bg-amber-50/70 border border-amber-200 space-y-2">
                   <span className="text-[11px] font-bold uppercase text-amber-900 block">
                     Rental Contract Terms
                   </span>
@@ -1207,7 +1207,7 @@ export const FleetManagementScreen: React.FC = () => {
                 id="btn-register-vehicle-submit"
                 onClick={handleAddVehicleSubmit}
                 disabled={isSubmittingVehicle}
-                className="w-1/2 py-2.5 rounded-xl bg-brand text-white font-bold text-xs hover:bg-[var(--brand-hover)] cursor-pointer shadow-md disabled:opacity-50 flex items-center justify-center gap-2"
+                className="w-1/2 py-2.5 rounded-xl bg-brand text-white font-bold text-xs hover:bg-[var(--brand-hover)] cursor-pointer shadow-sm disabled:opacity-50 flex items-center justify-center gap-2"
               >
                 {isSubmittingVehicle ? (
                   <>
@@ -1226,7 +1226,7 @@ export const FleetManagementScreen: React.FC = () => {
       {/* MODAL: LOG FUEL ENTRY */}
       {isLogFuelOpen && (
         <div className="fixed inset-0 z-50 bg-slate-950/60  flex items-center justify-center p-4 animate-in fade-in">
-          <DialogSurface onClose={() => setIsLogFuelOpen(false)} label="Log Daily Fuel / EV Charging Slip" className="bg-white w-full max-w-md rounded-3xl p-6 shadow-2xl border border-slate-200 space-y-4">
+          <DialogSurface onClose={() => setIsLogFuelOpen(false)} label="Log Daily Fuel / EV Charging Slip" className="bg-white w-full max-w-md rounded-md p-6 shadow-sm border border-slate-200 space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <h3 className="text-lg font-bold text-slate-900 flex items-center gap-2">
                 <Fuel className="w-4 h-4 text-blue-600" />
@@ -1324,7 +1324,7 @@ export const FleetManagementScreen: React.FC = () => {
                 />
               </div>
 
-              <div className="p-3 rounded-2xl bg-blue-50/70 border border-blue-200 flex items-center justify-between">
+              <div className="p-3 rounded-md bg-blue-50/70 border border-blue-200 flex items-center justify-between">
                 <span className="font-bold text-blue-900">Calculated Slip Total:</span>
                 <span className="data-value font-bold text-blue-950 text-sm">
                   ₹{(fuelLitres * fuelRate).toFixed(2)}
@@ -1341,7 +1341,7 @@ export const FleetManagementScreen: React.FC = () => {
               </Button>
               <Button
                 onClick={handleFuelEntrySubmit}
-                className="w-1/2 py-2.5 rounded-xl bg-brand text-white font-bold text-xs hover:bg-[var(--brand-hover)] cursor-pointer shadow-md"
+                className="w-1/2 py-2.5 rounded-xl bg-brand text-white font-bold text-xs hover:bg-[var(--brand-hover)] cursor-pointer shadow-sm"
               >
                 Save Fuel Slip
               </Button>

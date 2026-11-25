@@ -2,7 +2,7 @@
 
 import React, { createContext, useCallback, useContext, useState, useEffect } from 'react';
 import { io, Socket } from 'socket.io-client';
-import { adminApiClient } from '../lib/api-client';
+import { adminApiClient, getSocketBaseUrl } from '../lib/api-client';
 import { useAdminAuth } from './AdminAuthContext';
 
 export type AdminNavSection =
@@ -21,6 +21,8 @@ export interface DivisionOption {
   id: string;
   code: string;
   name: string;
+  city?: string;
+  state?: string;
   activePickups?: number;
 }
 
@@ -50,22 +52,55 @@ interface AdminNavContextType {
 const AdminNavContext = createContext<AdminNavContextType | undefined>(undefined);
 
 export const AdminNavProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { admin } = useAdminAuth();
+  const adminId = admin?.userId;
   const [activeSection, setActiveSection] = useState<AdminNavSection>('pricing');
-  const [selectedDivisionId, setSelectedDivisionId] = useState<string>('all');
+  const [selectedDivisionId, updateSelectedDivisionId] = useState<string>('all');
+  const setSelectedDivisionId = useCallback((id: string) => { adminApiClient.setServiceLocation(id); updateSelectedDivisionId(id); if (adminId) { try { const key = 'aslikaata-dashboard-' + adminId; localStorage.setItem(key, JSON.stringify({ ...JSON.parse(localStorage.getItem(key) || '{}'), location: id })); } catch { /* Storage is optional. */ } } }, [adminId]);
   const [divisions, setDivisions] = useState<DivisionOption[]>([
     { id: 'all', code: 'ALL', name: 'All Divisions (Network-Wide)' },
   ]);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
+  const [sidebarPreferenceReadyFor, setSidebarPreferenceReadyFor] = useState<string | null>(null);
   const [isMobileNavOpen, setIsMobileNavOpen] = useState(false);
   const [isBackendConnected, setIsBackendConnected] = useState(false);
   const [unassignedBulkCount, setUnassignedBulkCount] = useState(0);
+  const [unassignedEventTick, setUnassignedEventTick] = useState(0);
   const [searchQuery, setSearchQuery] = useState('');
-  const { admin } = useAdminAuth();
+
   const [pendingPickerRequests, setPendingPickerRequests] = useState(0);
   const [pickerRequestEventTick, setPickerRequestEventTick] = useState(0);
-  const adminId = admin?.userId;
 
   const toggleSidebar = () => setIsSidebarCollapsed((prev) => !prev);
+
+  useEffect(() => {
+    let active = true;
+    void Promise.resolve().then(() => {
+      if (!active) return;
+      if (!adminId) {
+        setIsSidebarCollapsed(false);
+        setSidebarPreferenceReadyFor(null);
+        return;
+      }
+      setSidebarPreferenceReadyFor(null);
+      try {
+        setIsSidebarCollapsed(localStorage.getItem(`aslikaata-sidebar-collapsed-${adminId}`) === 'true');
+      } catch {
+        setIsSidebarCollapsed(false);
+      }
+      setSidebarPreferenceReadyFor(adminId);
+    });
+    return () => { active = false; };
+  }, [adminId]);
+
+  useEffect(() => {
+    if (!adminId || sidebarPreferenceReadyFor !== adminId) return;
+    try {
+      localStorage.setItem(`aslikaata-sidebar-collapsed-${adminId}`, String(isSidebarCollapsed));
+    } catch {
+      // Sidebar preference is optional when browser storage is unavailable.
+    }
+  }, [adminId, isSidebarCollapsed, sidebarPreferenceReadyFor]);
 
   const refreshPickerRequestCount = useCallback(async () => {
     const res = await adminApiClient.get<{ pending: number }>('/admin/picker-requests/pending-count');
@@ -73,38 +108,57 @@ export const AdminNavProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   }, []);
 
   useEffect(() => {
-    if (adminId) void refreshPickerRequestCount();
+    if (adminId) void Promise.resolve().then(refreshPickerRequestCount);
   }, [adminId, refreshPickerRequestCount]);
 
   useEffect(() => {
     if (!adminId) return; // not signed in (e.g. login page): nothing to load
+    let active = true;
     const loadNavigationData = async () => {
-      const [divisionRes, unassignedRes] = await Promise.all([
-        adminApiClient.get('/admin/divisions'),
-        adminApiClient.get('/admin/pickups/unassigned'),
+      const [divisionRes, unassignedRes, requestedRes] = await Promise.all([
+        adminApiClient.get<{ canConsolidate: boolean; items: { _id: string; name: string; code?: string; city?: string; state?: string; activePickups?: number }[] }>('/admin/dashboard/locations'),
+        adminApiClient.get<{ total: number }>('/admin/dashboard/records?location=' + selectedDivisionId + '&status=SCHEDULED'),
+        adminApiClient.get<{ total: number }>('/admin/dashboard/records?location=' + selectedDivisionId + '&status=REQUESTED'),
       ]);
-      if (divisionRes.success && Array.isArray(divisionRes.data)) {
+      if (!active) return;
+      if (divisionRes.success && Array.isArray(divisionRes.data?.items)) {
+        const includeAll = Boolean(divisionRes.data.canConsolidate && divisionRes.data.items.length > 1);
         setDivisions([
-          { id: 'all', code: 'ALL', name: 'All Divisions (Network-Wide)' },
-          ...divisionRes.data.map((division: any) => ({
-            id: division._id || division.id,
+          ...(includeAll ? [{ id: 'all', code: 'ALL', name: 'All Locations' }] : []),
+          ...divisionRes.data.items.map((division) => ({
+            id: division._id,
             code: division.code || '—',
             name: division.name || '—',
+            city: division.city,
+            state: division.state,
             activePickups: Number(division.activePickups || 0),
           })),
         ]);
+      } else {
+        // Do not leave the temporary "all" option in place after a failed
+        // location request; pickup screens must not interpret it as a valid scope.
+        setDivisions([]);
+      }
+      if (divisionRes.success && divisionRes.data?.items) {
+        const includeAll = Boolean(divisionRes.data.canConsolidate && divisionRes.data.items.length > 1);
+        const ids = [...(includeAll ? ['all'] : []), ...divisionRes.data.items.map((d: { _id: string }) => d._id)];
+        let saved: { location?: string } | null = null;
+        try { saved = JSON.parse(localStorage.getItem('aslikaata-dashboard-' + adminId) || 'null'); } catch { /* Storage is optional. */ }
+        const defaultId = divisionRes.data.items.length === 1 ? divisionRes.data.items[0]._id : ids[0];
+        if (ids.length) setSelectedDivisionId(divisionRes.data.items.length === 1 ? defaultId : saved?.location && ids.includes(saved.location) ? saved.location : defaultId);
       }
       setUnassignedBulkCount(
-        unassignedRes.success && Array.isArray(unassignedRes.data) ? unassignedRes.data.length : 0,
+        (unassignedRes.success ? unassignedRes.data.total : 0) + (requestedRes.success ? requestedRes.data.total : 0),
       );
     };
     loadNavigationData();
-  }, [adminId]);
+    return () => { active = false; };
+  }, [adminId, setSelectedDivisionId, selectedDivisionId, unassignedEventTick]);
 
   // Real-time Socket.IO Connection to NestJS Backend
   useEffect(() => {
     if (!adminId) return; // sockets require a valid token; connect only once signed in
-    const socketUrl = process.env.NEXT_PUBLIC_SOCKET_URL || 'http://localhost:4000';
+    const socketUrl = getSocketBaseUrl();
     let socket: Socket | null = null;
 
     try {
@@ -142,10 +196,10 @@ export const AdminNavProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
       // Listen for unassigned pickup alerts
       socket.on('pickup.unassigned_alert', () => {
-        setUnassignedBulkCount((c) => c + 1);
+        setUnassignedEventTick((c) => c + 1);
       });
     } catch {
-      setIsBackendConnected(false);
+      void Promise.resolve().then(() => setIsBackendConnected(false));
     }
 
     return () => {

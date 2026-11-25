@@ -276,7 +276,7 @@ export const MarketRatesPanel: React.FC<MarketRatesPanelProps> = ({ onCatalogCha
   };
 
   return (
-    <div className="bg-white rounded-3xl border border-slate-200/90 shadow-sm overflow-hidden">
+    <div className="bg-white rounded-md border border-slate-200/90 shadow-sm overflow-hidden">
       <div className="p-5 space-y-4">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div>
@@ -339,7 +339,7 @@ export const MarketRatesPanel: React.FC<MarketRatesPanelProps> = ({ onCatalogCha
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search scrap items — copper, newspaper, battery, radiator…"
-            className="w-full pl-10 pr-9 py-2.5 rounded-2xl bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-brand focus:border-transparent"
+            className="w-full pl-10 pr-9 py-2.5 rounded-md bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-brand focus:border-transparent"
           />
           {search && (
             <Button
@@ -362,7 +362,7 @@ export const MarketRatesPanel: React.FC<MarketRatesPanelProps> = ({ onCatalogCha
                 onClick={() => setCategory(c.code)}
                 className={`px-3.5 py-1.5 rounded-xl text-xs font-bold shrink-0 cursor-pointer transition-all ${
                   category === c.code
-                    ? 'bg-brand text-white shadow-md '
+                    ? 'bg-brand text-white shadow-sm '
                     : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
                 }`}
               >

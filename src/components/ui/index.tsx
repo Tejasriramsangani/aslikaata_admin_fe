@@ -4,15 +4,16 @@ import React, { useEffect, useId, useRef } from 'react';
 
 type ButtonProps = React.ButtonHTMLAttributes<HTMLButtonElement> & {
   ref?: React.Ref<HTMLButtonElement>;
-  variant?: 'primary' | 'secondary' | 'outline' | 'ghost' | 'destructive' | 'custom';
+  variant?: 'primary' | 'secondary' | 'outline' | 'ghost' | 'destructive' | 'link' | 'custom';
+  size?: 'default' | 'sm' | 'lg' | 'icon';
   loading?: boolean;
   leadingIcon?: React.ReactNode;
   trailingIcon?: React.ReactNode;
 };
 
 /** Existing class-based buttons retain their colors and event/form behavior. */
-export function Button({ className = '', variant, loading = false, disabled, leadingIcon, trailingIcon, children, ...props }: ButtonProps) {
-  return <button {...props} disabled={disabled || loading} aria-busy={loading || undefined} data-variant={variant ?? (className ? 'custom' : 'primary')} className={`ui-button ${className}`}>
+export function Button({ className = '', variant, size = 'default', loading = false, disabled, leadingIcon, trailingIcon, children, ...props }: ButtonProps) {
+  return <button {...props} disabled={disabled || loading} aria-busy={loading || undefined} data-size={size} data-variant={variant ?? (className ? 'custom' : 'primary')} className={`ui-button ${className}`}>
     {loading ? <span role="status" aria-label="Loading" className="inline-block size-4 rounded-full border-2 border-current border-t-transparent animate-spin" /> : leadingIcon}
     {children}{trailingIcon}
   </button>;
@@ -26,7 +27,7 @@ const STATUS_TONES: Record<string, string> = {
   COMPLETED: 'success', SETTLED: 'success', PAID: 'success', VERIFIED: 'success', APPROVED: 'success', ACTIVE: 'success',
   REQUESTED: 'neutral', PENDING: 'warning', SCHEDULED: 'info', ASSIGNED: 'info', ON_THE_WAY: 'info', ARRIVED: 'info', IN_PROGRESS: 'info',
   CANCELLED: 'error', FAILED: 'error', REJECTED: 'error', INACTIVE: 'neutral',
-  IN_MAINTENANCE: 'warning', PENDING_REVIEW: 'warning', UNDER_REVIEW: 'warning',
+  ON_HOLD: 'attention', IN_MAINTENANCE: 'warning', PENDING_REVIEW: 'warning', UNDER_REVIEW: 'warning',
   OPEN: 'warning', RESOLVED: 'success', CLOSED: 'neutral', DISPATCHED: 'info', RECEIVED: 'success',
 };
 

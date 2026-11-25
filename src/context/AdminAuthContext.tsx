@@ -1,9 +1,10 @@
 "use client";
 
 import React, { createContext, useContext, useState, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 import { adminApiClient } from '../lib/api-client';
 
-export type AdminRole = 'SUPER_ADMIN' | 'YARD_MANAGER' | 'DISPATCHER' | 'ACCOUNTANT';
+export type AdminRole = 'SUPER_ADMIN' | 'ADMIN' | 'YARD_MANAGER' | 'DISPATCHER' | 'ACCOUNTANT';
 
 export interface AdminUser {
   userId: string;
@@ -13,6 +14,7 @@ export interface AdminUser {
   role: AdminRole;
   avatarUrl?: string;
   assignedDivision?: string;
+  productAnalyticsRead?: boolean;
 }
 
 interface AdminAuthContextType {
@@ -36,6 +38,7 @@ const isValidJwt = (token: string): boolean => {
 };
 
 export const AdminAuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const router = useRouter();
   const [admin, setAdmin] = useState<AdminUser | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
 
@@ -64,6 +67,7 @@ export const AdminAuthProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           const me = await adminApiClient.get('/auth/me');
           if (me.success && me.data?.staffRole) {
             profile.role = me.data.staffRole as AdminRole;
+            profile.productAnalyticsRead = me.data.productAnalyticsRead === true;
             localStorage.setItem('aslikaata_admin_profile', JSON.stringify(profile));
             setAdmin(profile);
           } else if (me.success) {
@@ -110,6 +114,7 @@ export const AdminAuthProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           mobile: adminData.mobile || '',
           role: (adminData.role || 'SUPER_ADMIN') as AdminRole,
           assignedDivision: adminData.assignedDivision || 'All Andhra Divisions',
+          productAnalyticsRead: adminData.productAnalyticsRead === true,
         };
 
         setAdmin(profile);
@@ -121,10 +126,10 @@ export const AdminAuthProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         success: false,
         error: res.error || 'Invalid email or password. Please verify your credentials.',
       };
-    } catch (err: any) {
+    } catch (err: unknown) {
       return {
         success: false,
-        error: err.message || 'Unable to connect to authentication server.',
+        error: err instanceof Error ? err.message : 'Unable to connect to authentication server.',
       };
     }
   };
@@ -133,7 +138,7 @@ export const AdminAuthProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     setAdmin(null);
     adminApiClient.clearTokens();
     if (typeof window !== 'undefined') {
-      window.location.href = '/login';
+      router.push('/login');
     }
   };
 

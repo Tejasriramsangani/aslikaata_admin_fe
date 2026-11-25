@@ -2,12 +2,12 @@
 
 import React from 'react';
 import { AdminAppShell } from '../../components/layout/AdminAppShell';
-import { WorkforceHRMScreen } from '../../components/workforce/WorkforceHRMScreen';
+import { EmployeeManagementScreen } from '../../components/workforce/EmployeeManagementScreen';
 
 export default function WorkforcePage() {
   return (
     <AdminAppShell>
-      <WorkforceHRMScreen />
+      <EmployeeManagementScreen />
     </AdminAppShell>
   );
 }

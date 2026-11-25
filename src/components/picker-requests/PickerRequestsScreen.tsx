@@ -185,7 +185,7 @@ export const PickerRequestsScreen: React.FC = () => {
   return (
     <div className="space-y-6">
       {toast && (
-        <div className="fixed top-20 right-8 z-50 flex items-center gap-3 px-5 py-3 rounded-xl bg-slate-900 text-white text-xs font-semibold shadow-2xl border border-emerald-500/40 max-w-md">
+        <div className="fixed top-20 right-8 z-50 flex items-center gap-3 px-5 py-3 rounded-xl bg-slate-900 text-white text-xs font-semibold shadow-sm border border-emerald-500/40 max-w-md">
           <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
           <span>{toast}</span>
         </div>
@@ -194,7 +194,7 @@ export const PickerRequestsScreen: React.FC = () => {
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="flex items-center gap-3">
-          <div className="p-2.5 rounded-2xl bg-emerald-50 border border-emerald-200/80 text-brand">
+          <div className="p-2.5 rounded-md bg-emerald-50 border border-emerald-200/80 text-brand">
             <UserPlus className="w-6 h-6" />
           </div>
           <div>
@@ -259,7 +259,7 @@ export const PickerRequestsScreen: React.FC = () => {
       )}
 
       {/* List */}
-      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+      <div className="panel overflow-hidden">
         {loading && items.length === 0 ? (
           <div className="py-16 text-center text-xs font-semibold text-slate-400 flex items-center justify-center gap-2">
             <RefreshCw className="w-4 h-4 animate-spin" /> Loading requests…
@@ -316,7 +316,7 @@ export const PickerRequestsScreen: React.FC = () => {
       {selected && (
         <div className="fixed inset-0 z-50 flex justify-end bg-slate-950/40" onClick={closeDetail}>
           <DialogSurface onClose={closeDetail} label="Picker Requests"
-            className="w-full max-w-lg h-full bg-white shadow-2xl overflow-y-auto"
+            className="w-full max-w-lg h-full bg-white shadow-sm overflow-y-auto"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="sticky top-0 bg-white border-b border-slate-100 px-6 py-4 flex items-start justify-between z-10">
@@ -342,7 +342,7 @@ export const PickerRequestsScreen: React.FC = () => {
                 <Detail icon={<Mail className="w-3 h-3" />} label="Email">{selected.email || '—'}</Detail>
               </section>
 
-              <section className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-1">
+              <section className="p-4 rounded-md bg-slate-50 border border-slate-200/80 space-y-1">
                 <div className="flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-slate-400">
                   <MapPin className="w-3 h-3" /> Home address
                 </div>
@@ -374,7 +374,7 @@ export const PickerRequestsScreen: React.FC = () => {
 
               {selected.status !== 'PENDING' && (
                 <section
-                  className={`p-4 rounded-2xl border space-y-1 ${
+                  className={`p-4 rounded-md border space-y-1 ${
                     selected.status === 'APPROVED' ? 'bg-emerald-50 border-emerald-200' : 'bg-rose-50 border-rose-200'
                   }`}
                 >

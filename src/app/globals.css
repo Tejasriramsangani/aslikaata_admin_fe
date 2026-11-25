@@ -1,7 +1,18 @@
-@import "tailwindcss";
+@import "tailwindcss" source(none);
 @import "./design-system.css";
+@import "./reference-theme.css";
 
-@media (max-width: 1023px) {
-  .admin-sidebar { transform: translateX(-100%); visibility: hidden; width: 268px; }
+@source "../";
+
+/* Shared DataTable presentation. Existing table controls and data stay in their pages. */
+#main-content table { width: 100%; font-size: 0.875rem; }
+#main-content table thead { background: color-mix(in oklch, var(--muted) 60%, transparent); color: var(--muted-foreground); }
+#main-content table th { background: transparent; color: inherit; padding: 0.625rem 0.75rem; font-size: 0.75rem; font-weight: 600; letter-spacing: 0.025em; text-transform: uppercase; white-space: nowrap; }
+#main-content table td { padding: 0.625rem 0.75rem; vertical-align: middle; }
+#main-content table tbody tr { border-top: 1px solid var(--border); }
+#main-content table tbody tr.cursor-pointer:hover { background: color-mix(in oklch, var(--secondary) 60%, transparent); }
+
+@media (max-width: 767px) {
+  .admin-sidebar { transform: translateX(-100%); visibility: hidden; width: 256px; }
   .admin-sidebar[data-mobile-open=true] { transform: translateX(0); visibility: visible; }
 }

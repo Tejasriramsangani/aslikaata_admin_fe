@@ -26,7 +26,8 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" className="h-full">
-      <body className="min-h-full bg-canvas text-slate-900 antialiased selection:bg-emerald-600 selection:text-white">
+      {/* Browser extensions may add attributes to body before React hydrates. */}
+      <body suppressHydrationWarning className="min-h-full bg-canvas text-slate-900 antialiased selection:bg-emerald-600 selection:text-white">
         <MotionPreferences>
         <AdminAuthProvider>
           <AdminNavProvider>{children}</AdminNavProvider>

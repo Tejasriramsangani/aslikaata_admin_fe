@@ -4,75 +4,68 @@ import { usePathname } from 'next/navigation';
 import {
   Search,
   MapPin,
-  Wifi,
-  WifiOff,
-  Bell,
   UserCheck,
   ChevronDown,
-  Sparkles,
-  Command,
-  RefreshCw,
   LogOut,
   Menu,
+  PanelLeftClose,
+  PanelLeftOpen,
 } from 'lucide-react';
 import { useAdminNav } from '../../context/AdminNavContext';
 import { useAdminAuth } from '../../context/AdminAuthContext';
 
+const serviceLocationLabel = (location: { name: string; city?: string; state?: string }) => {
+  const isVijayawada = /vijayawada/i.test(`${location.city || ''} ${location.name}`);
+  const city = isVijayawada ? 'Vijayawada' : location.city || location.name;
+  const state = location.state || (isVijayawada ? 'Andhra Pradesh' : '');
+  return [city, state].filter(Boolean).join(', ');
+};
+
 export const AdminTopHeader: React.FC = () => {
   const pathname = usePathname();
   const {
-    activeSection,
     selectedDivisionId,
     setSelectedDivisionId,
     isBackendConnected,
-    unassignedBulkCount,
     searchQuery,
     setSearchQuery,
     divisions,
     isMobileNavOpen,
     setIsMobileNavOpen,
+    isSidebarCollapsed,
     setIsSidebarCollapsed,
   } = useAdminNav();
   const { admin, logout } = useAdminAuth();
   const [isRoleDropdownOpen, setIsRoleDropdownOpen] = useState(false);
 
-  // Friendly title for the active section based on route
-  const sectionTitle =
-    pathname === '/pricing'
-      ? 'Live Scrap Rates & Dynamic Margin Engine'
-      : pathname === '/fleet'
-      ? 'Vehicle Registry, Logistics & Fuel Desk'
-      : pathname === '/workforce'
-      ? 'Workforce HRM & Daily Cash Float Desk'
-      : pathname === '/inward'
-      ? 'Multi-Channel Inward Scrap Receiving Desk'
-      : pathname === '/dispatch'
-      ? 'Assign Pickups — Orders & Employees'
-      : pathname === '/calendar'
-      ? 'Operations Holiday Calendar & Route Matrix'
-      : pathname === '/outward'
-      ? 'Outward Mill Dispatches & Recycler Sales'
-      : pathname === '/analytics'
-      ? 'Unit Economics & Financial P&L'
-      : pathname === '/audits'
-      ? 'Fraud Sentinel & Anomaly Alert Monitor'
-      : pathname === '/users'
-      ? 'User Creation & RBAC Role Privileges'
-      : pathname === '/picker-requests'
-      ? 'Freelance Picker Requests'
-      : 'Operations Command Center & ERP Dispatch';
+  const titles: Record<string, string> = {
+    '/': 'Dashboard', '/pickups': 'Pickup Management', '/customers': 'Customers',
+    '/dispatch': 'Dispatch', '/pricing': 'Scrap Rates', '/fleet': 'Fleet & Vehicles',
+    '/workforce': 'Workforce', '/inward': 'Purchases & Intake', '/calendar': 'Operations Calendar',
+    '/outward': 'Sales', '/analytics': 'Reports & Analytics', '/audits': 'Audit Logs',
+    '/users': 'Roles & Permissions', '/picker-requests': 'Picker Requests',
+    '/scheduling': 'Pickup Scheduling', '/service-areas': 'Service Areas', '/weight-ranges': 'Weight Ranges',
+  };
+  const sectionTitle = titles[pathname] || 'Admin';
 
   const roleLabel = (admin?.role || '').replace(/_/g, ' ');
+  const activeLocationOptions = divisions.filter((division) => division.id !== 'all');
+  const singleLocation = activeLocationOptions.length === 1 ? activeLocationOptions[0] : null;
+  const singleLocationLabel = singleLocation ? serviceLocationLabel(singleLocation) : '';
 
   return (
-    <header className="min-h-16 bg-white border-b border-line px-4 md:px-6 flex flex-wrap items-center justify-between gap-3 py-3 sticky top-0 z-20">
+    <header className="sticky top-0 z-20 flex min-h-14 flex-wrap items-center justify-between gap-3 border-b bg-card px-4 py-1">
       {/* Left: Active Section & Breadcrumb */}
       <div className="flex items-center gap-3 min-w-0">
-        <Button className="lg:hidden text-brand p-2 rounded-lg" aria-label="Open navigation" aria-expanded={isMobileNavOpen} aria-controls="admin-navigation" onClick={() => { setIsSidebarCollapsed(false); setIsMobileNavOpen(true); }}><Menu className="size-5" /></Button>
-        <div className="hidden sm:flex items-center gap-1.5 text-[11px] font-bold text-slate-400 uppercase tracking-wider">
-          <span>Operations Cockpit</span>
-          <span>/</span>
-        </div>
+        <Button
+          className="hidden md:inline-flex size-9 shrink-0 items-center justify-center rounded-md text-slate-600 hover:bg-slate-100 hover:text-emerald-800"
+          aria-label={isSidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          title={isSidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          onClick={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
+        >
+          {isSidebarCollapsed ? <PanelLeftOpen className="size-4" /> : <PanelLeftClose className="size-4" />}
+        </Button>
+        <Button className="md:hidden text-brand p-2 rounded-lg" aria-label="Open navigation" aria-expanded={isMobileNavOpen} aria-controls="admin-navigation" onClick={() => { setIsSidebarCollapsed(false); setIsMobileNavOpen(true); }}><Menu className="size-5" /></Button>
         <h1 className="text-sm md:text-base font-bold text-slate-900 tracking-tight truncate">
           {sectionTitle}
         </h1>
@@ -81,18 +74,24 @@ export const AdminTopHeader: React.FC = () => {
       {/* Right Controls: Division Filter, Search, WebSocket, Alerts, Role Switcher */}
       <div className="flex items-center gap-2 sm:gap-3 min-w-0 max-w-full">
         {/* Division Selector */}
-        <div className="relative">
-          <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 text-xs font-bold text-slate-700 hover:border-slate-300 transition-colors">
+        {singleLocation && (
+          <div aria-label="Service Location" className="flex min-w-0 items-center gap-1.5 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-700">
+            <MapPin className="h-3.5 w-3.5 shrink-0 text-emerald-700" />
+            <span className="max-w-[170px] truncate sm:max-w-none">{singleLocationLabel}</span>
+          </div>
+        )}
+        <div className={`relative min-w-0 ${singleLocation ? 'hidden' : ''}`}>
+          <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-md px-2.5 text-xs font-bold text-slate-700 hover:border-slate-300 transition-colors">
             <MapPin className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
             <select
               aria-label="Division"
               value={selectedDivisionId}
               onChange={(e) => setSelectedDivisionId(e.target.value)}
-              className="bg-transparent text-xs font-bold text-slate-800 outline-none cursor-pointer pr-1"
+              className="max-w-[120px] sm:max-w-[180px] bg-transparent text-xs font-bold text-slate-800 outline-none cursor-pointer pr-1"
             >
               {divisions.map((div) => (
                 <option key={div.id} value={div.id}>
-                  {div.code === 'ALL' ? '🌐 All Divisions' : `📍 ${div.name}`}
+                  {div.code === 'ALL' ? 'All Locations' : serviceLocationLabel(div)}
                 </option>
               ))}
             </select>
@@ -124,7 +123,7 @@ export const AdminTopHeader: React.FC = () => {
           title={
             isBackendConnected
               ? 'Connected to NestJS WebSocket (Port 4000)'
-              : 'Local Realtime Emulation active'
+              : 'Realtime connection unavailable'
           }
         >
           <span
@@ -133,7 +132,7 @@ export const AdminTopHeader: React.FC = () => {
             }`}
           />
           <span className="hidden sm:inline">
-            {isBackendConnected ? 'Backend Connected' : 'Local Fallback'}
+            {isBackendConnected ? 'Connected' : 'Disconnected'}
           </span>
         </div>
 
@@ -151,7 +150,7 @@ export const AdminTopHeader: React.FC = () => {
           </Button>
 
           {isRoleDropdownOpen && (
-            <div className="absolute right-0 top-full mt-2 w-60 bg-white rounded-2xl shadow-2xl border border-slate-200 p-2 z-50 animate-in fade-in duration-150">
+            <div className="absolute right-0 top-full mt-2 w-60 bg-white rounded-md shadow-sm border border-slate-200 p-2 z-50 animate-in fade-in duration-150">
               <div className="px-2 py-1.5 border-b border-slate-100 mb-1">
                 <span className="text-xs font-extrabold text-slate-800 block">{admin?.name}</span>
                 <span className="text-[11px] text-slate-500 block truncate">{admin?.email}</span>

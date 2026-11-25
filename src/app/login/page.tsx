@@ -63,19 +63,19 @@ export default function AdminLoginPage() {
   }
 
   return (
-    <div className="min-h-screen bg-brand flex flex-col justify-center items-center p-4 sm:p-6 select-none">
+    <div className="min-h-screen bg-background flex flex-col justify-center items-center p-4 sm:p-6 select-none">
       {/* Background ambient lighting accents */}
 
       <div className="w-full max-w-4xl relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
         {/* Left / Top Hero Info */}
-        <div className="lg:col-span-5 text-white space-y-5">
-          <div className="inline-flex items-center gap-2.5 px-3.5 py-1.5 rounded-full bg-emerald-900/60 border border-emerald-500/30 text-emerald-300 text-xs font-bold uppercase tracking-widest shadow-inner">
+        <div className="lg:col-span-5 text-foreground space-y-5">
+          <div className="inline-flex items-center gap-2.5 px-3.5 py-1.5 rounded-full bg-soft-green border border-border text-primary text-xs font-bold uppercase tracking-widest shadow-inner">
             <ShieldCheck className="w-4 h-4 text-emerald-400" />
             <span>Restricted Internal Access</span>
           </div>
 
           <div className="flex items-center gap-4">
-            <div className="w-14 h-14 rounded-2xl bg-white p-2 flex items-center justify-center shadow-xl shrink-0">
+            <div className="w-14 h-14 rounded-md bg-white p-2 flex items-center justify-center shadow-sm shrink-0">
               <Image
                 src="/logo.png"
                 alt="ASLI KAATA Logo"
@@ -86,40 +86,40 @@ export default function AdminLoginPage() {
               />
             </div>
             <div>
-              <h1 className="text-2xl sm:text-3xl font-bold text-white tracking-tight">
+              <h1 className="text-2xl sm:text-3xl font-bold text-foreground tracking-tight">
                 ASLI KAATA
               </h1>
-              <p className="text-xs font-medium text-gold tracking-widest uppercase">
+              <p className="text-xs font-medium text-primary tracking-widest uppercase">
                 Operations ERP & Command Cockpit
               </p>
             </div>
           </div>
 
-          <p className="text-slate-300 text-sm leading-relaxed">
+          <p className="text-muted-foreground text-sm leading-relaxed">
             Centralized enterprise operations hub orchestrating live scrap mandi rate margins, EV fleet dispatches, yard intake weighment audits, and digital cash float settlement.
           </p>
 
           <div className="grid grid-cols-2 gap-3 pt-2 text-xs">
-            <div className="p-3 rounded-xl bg-emerald-950/70 border border-emerald-800/60">
-              <span className="text-[11px] text-emerald-400 font-bold uppercase tracking-wider block">
+            <div className="p-3 rounded-xl bg-white border border-border">
+              <span className="text-[11px] text-muted-foreground font-bold uppercase tracking-wider block">
                 Deployment
               </span>
-              <span className="font-extrabold text-white">Vijayawada Hub</span>
+              <span className="font-bold text-foreground">Vijayawada Hub</span>
             </div>
-            <div className="p-3 rounded-xl bg-emerald-950/70 border border-emerald-800/60">
-              <span className="text-[11px] text-amber-400 font-bold uppercase tracking-wider block">
+            <div className="p-3 rounded-xl bg-white border border-border">
+              <span className="text-[11px] text-muted-foreground font-bold uppercase tracking-wider block">
                 Security Standard
               </span>
-              <span className="font-extrabold text-white">RBAC + JWT Dual Session</span>
+              <span className="font-bold text-foreground">RBAC + JWT Dual Session</span>
             </div>
           </div>
         </div>
 
         {/* Right Login Card */}
-        <div className="lg:col-span-7 bg-white rounded-3xl shadow-2xl border border-slate-200/80 p-6 sm:p-8 space-y-6">
-          <div className="flex items-center justify-between border-b border-slate-100 pb-4">
+        <div className="lg:col-span-7 bg-white rounded-md shadow-sm border border-border p-6 sm:p-8 space-y-6">
+          <div className="flex flex-wrap items-start justify-between gap-2 border-b border-slate-100 pb-4">
             <div>
-              <h2 className="text-2xl font-bold text-slate-900 tracking-tight">
+              <h2 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
                 Staff Authentication
               </h2>
               <p className="text-xs text-slate-500 font-medium">
@@ -190,7 +190,7 @@ export default function AdminLoginPage() {
             <Button
               type="submit"
               disabled={submitting}
-              className="w-full py-3 rounded-xl bg-brand hover:bg-[var(--brand-hover)] active:scale-[0.99] text-white font-bold text-xs uppercase tracking-wider shadow-lg  flex items-center justify-center gap-2 transition-all cursor-pointer disabled:opacity-50"
+              className="w-full py-3 rounded-xl bg-brand hover:bg-[var(--brand-hover)] active:scale-[0.99] text-white font-bold text-xs uppercase tracking-wider shadow-sm  flex items-center justify-center gap-2 transition-all cursor-pointer disabled:opacity-50"
             >
               {submitting ? (
                 <>

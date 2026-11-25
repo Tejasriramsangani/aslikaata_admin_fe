@@ -1,6 +1,7 @@
 "use client";
 
 import { Button, DialogSurface } from '../ui';
+import { useAdminNav } from '../../context/AdminNavContext';
 import React, { useState, useMemo, useEffect } from 'react';
 import { adminApiClient } from '../../lib/api-client';
 import { useUrlTab } from '../../lib/use-url-tab';
@@ -69,6 +70,7 @@ export interface OutwardDispatchRecord {
 }
 
 export const OutwardAndYardInventoryScreen: React.FC = () => {
+  const { selectedDivisionId } = useAdminNav();
   // Active tab lives in the URL (?tab=...) so reload / Back keep the screen.
   const [activeTab, setActiveTab] = useUrlTab({
     YARD_INVENTORY: 'yard-inventory',
@@ -133,7 +135,7 @@ export const OutwardAndYardInventoryScreen: React.FC = () => {
     };
 
     fetchYardData();
-  }, []);
+  }, [selectedDivisionId]);
 
   // Filters & State
   const [stageFilter, setStageFilter] = useState<string>('ALL');
@@ -273,7 +275,7 @@ export const OutwardAndYardInventoryScreen: React.FC = () => {
     <div className="space-y-6">
       {/* Toast Notification */}
       {toastMessage && (
-        <div className="fixed top-20 right-8 z-50 flex items-center gap-3 px-5 py-3 rounded-xl bg-slate-900 text-white text-xs font-semibold shadow-2xl border border-emerald-500/40 animate-in fade-in slide-in-from-top-4 duration-200">
+        <div className="fixed top-20 right-8 z-50 flex items-center gap-3 px-5 py-3 rounded-xl bg-slate-900 text-white text-xs font-semibold shadow-sm border border-emerald-500/40 animate-in fade-in slide-in-from-top-4 duration-200">
           <Sparkles className="w-4 h-4 text-emerald-400" />
           <span>{toastMessage}</span>
         </div>
@@ -283,7 +285,7 @@ export const OutwardAndYardInventoryScreen: React.FC = () => {
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-3">
-            <div className="p-2.5 rounded-2xl bg-emerald-50 border border-emerald-200/80 text-brand">
+            <div className="p-2.5 rounded-md bg-emerald-50 border border-emerald-200/80 text-brand">
               <SendHorizontal className="w-6 h-6" />
             </div>
             <div>
@@ -303,10 +305,10 @@ export const OutwardAndYardInventoryScreen: React.FC = () => {
         </div>
 
         {/* Global Action Buttons */}
-        <div className="flex items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5">
           <Button
             onClick={() => setIsNewDispatchOpen(true)}
-            className="flex items-center gap-2 px-4 py-2 rounded-xl bg-brand text-white text-xs font-bold hover:bg-[var(--brand-hover)] transition-all shadow-md cursor-pointer"
+            className="flex items-center gap-2 px-4 py-2 rounded-xl bg-brand text-white text-xs font-bold hover:bg-[var(--brand-hover)] transition-all shadow-sm cursor-pointer"
           >
             <Plus className="w-4 h-4 text-emerald-400" />
             + New Outward Mill Dispatch
@@ -315,17 +317,17 @@ export const OutwardAndYardInventoryScreen: React.FC = () => {
       </div>
 
       {/* KPI Summary Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3.5">
-        <div className="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-sm">
+      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
+        <div className="panel p-4">
           <div className="flex items-center justify-between text-slate-500 mb-1">
             <span className="text-[11px] font-bold uppercase tracking-wider">Total Yard Stock</span>
             <Boxes className="w-4 h-4 text-emerald-600" />
           </div>
-          <div className="text-lg font-bold text-slate-900">{metrics.totalYardStockTons} <span className="text-xs text-slate-500 font-semibold">Tons</span></div>
+          <div className="font-mono text-lg font-semibold text-slate-900">{metrics.totalYardStockTons} <span className="text-xs text-slate-500 font-semibold">Tons</span></div>
           <div className="text-[11px] text-slate-400 mt-0.5">Across all yard bays</div>
         </div>
 
-        <div className="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-sm">
+        <div className="panel p-4">
           <div className="flex items-center justify-between text-slate-500 mb-1">
             <span className="text-[11px] font-bold uppercase tracking-wider">Baled & Ready</span>
             <Package className="w-4 h-4 text-blue-600" />
@@ -334,7 +336,7 @@ export const OutwardAndYardInventoryScreen: React.FC = () => {
           <div className="text-[11px] text-slate-400 mt-0.5">Ready for mill dispatch</div>
         </div>
 
-        <div className="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-sm">
+        <div className="panel p-4">
           <div className="flex items-center justify-between text-slate-500 mb-1">
             <span className="text-[11px] font-bold uppercase tracking-wider">Raw Unsorted</span>
             <Clock className="w-4 h-4 text-amber-600" />
@@ -343,7 +345,7 @@ export const OutwardAndYardInventoryScreen: React.FC = () => {
           <div className="text-[11px] text-slate-400 mt-0.5">Sorting in queue</div>
         </div>
 
-        <div className="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-sm">
+        <div className="panel p-4">
           <div className="flex items-center justify-between text-slate-500 mb-1">
             <span className="text-[11px] font-bold uppercase tracking-wider">Unrealized Margin</span>
             <TrendingUp className="w-4 h-4 text-emerald-600" />
@@ -352,7 +354,7 @@ export const OutwardAndYardInventoryScreen: React.FC = () => {
           <div className="text-[11px] text-slate-400 mt-0.5">Current inventory upside</div>
         </div>
 
-        <div className="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-sm">
+        <div className="panel p-4">
           <div className="flex items-center justify-between text-slate-500 mb-1">
             <span className="text-[11px] font-bold uppercase tracking-wider">Dispatched Revenue</span>
             <DollarSign className="w-4 h-4 text-purple-600" />
@@ -361,7 +363,7 @@ export const OutwardAndYardInventoryScreen: React.FC = () => {
           <div className="text-[11px] text-slate-400 mt-0.5">{dispatches.length} Mill Shipments</div>
         </div>
 
-        <div className="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-sm">
+        <div className="panel p-4">
           <div className="flex items-center justify-between text-slate-500 mb-1">
             <span className="text-[11px] font-bold uppercase tracking-wider">Realized Net Spread</span>
             <ArrowUpRight className="w-4 h-4 text-emerald-600" />
@@ -403,7 +405,7 @@ export const OutwardAndYardInventoryScreen: React.FC = () => {
       {/* TAB 1: YARD STOCK INVENTORY LEDGER */}
       {activeTab === 'YARD_INVENTORY' && (
         <div className="space-y-4">
-          <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+          <div className="panel overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
@@ -486,7 +488,7 @@ export const OutwardAndYardInventoryScreen: React.FC = () => {
       {/* TAB 2: OUTWARD MILL DISPATCHES */}
       {activeTab === 'OUTWARD_DISPATCHES' && (
         <div className="space-y-4">
-          <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+          <div className="panel overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
@@ -574,7 +576,7 @@ export const OutwardAndYardInventoryScreen: React.FC = () => {
       {/* --- MODAL 1: NEW OUTWARD DISPATCH PASS --- */}
       {isNewDispatchOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60  p-4">
-          <DialogSurface onClose={() => setIsNewDispatchOpen(false)} label="Create Outward Mill Dispatch Order" className="w-full max-w-lg bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+          <DialogSurface onClose={() => setIsNewDispatchOpen(false)} label="Create Outward Mill Dispatch Order" className="w-full max-w-lg bg-white rounded-md shadow-sm border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-200">
             <div className="p-5 bg-brand text-white flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <SendHorizontal className="w-5 h-5 text-emerald-400" />
@@ -711,7 +713,7 @@ export const OutwardAndYardInventoryScreen: React.FC = () => {
               </Button>
               <Button
                 onClick={handleCreateDispatch}
-                className="px-5 py-2 rounded-xl bg-brand text-white font-bold text-xs hover:bg-[var(--brand-hover)] transition-all cursor-pointer shadow-md"
+                className="px-5 py-2 rounded-xl bg-brand text-white font-bold text-xs hover:bg-[var(--brand-hover)] transition-all cursor-pointer shadow-sm"
               >
                 Generate Gate Pass & Outward Invoice
               </Button>
@@ -723,7 +725,7 @@ export const OutwardAndYardInventoryScreen: React.FC = () => {
       {/* --- MODAL 2: PRINTABLE GATE PASS SLIP --- */}
       {printableGatePass && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60  p-4">
-          <DialogSurface onClose={() => setPrintableGatePass(null)} label="Outward And Yard Inventory" className="w-full max-w-md bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-200 flex flex-col">
+          <DialogSurface onClose={() => setPrintableGatePass(null)} label="Outward And Yard Inventory" className="w-full max-w-md bg-white rounded-md shadow-sm border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-200 flex flex-col">
             <div className="p-4 bg-slate-900 text-white flex items-center justify-between">
               <span className="font-bold text-xs">Official Outward Mill Gate Pass</span>
               <Button aria-label="Close"
@@ -798,7 +800,7 @@ export const OutwardAndYardInventoryScreen: React.FC = () => {
                   window.print();
                   showToast('Sent Gate Pass to printer.');
                 }}
-                className="px-5 py-2 rounded-xl bg-brand text-white font-bold text-xs hover:bg-[var(--brand-hover)] transition-all cursor-pointer shadow-md flex items-center gap-2"
+                className="px-5 py-2 rounded-xl bg-brand text-white font-bold text-xs hover:bg-[var(--brand-hover)] transition-all cursor-pointer shadow-sm flex items-center gap-2"
               >
                 <Printer className="w-4 h-4" />
                 Print Gate Pass

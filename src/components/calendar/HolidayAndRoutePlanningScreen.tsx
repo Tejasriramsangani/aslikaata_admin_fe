@@ -619,7 +619,7 @@ export const HolidayAndRoutePlanningScreen: React.FC = () => {
       {isLoading && <div className="text-xs font-semibold text-slate-500">Loading calendar and route data…</div>}
       {/* Toast Notification */}
       {toastMessage && (
-        <div className="fixed top-20 right-8 z-50 flex items-center gap-3 px-5 py-3 rounded-xl bg-slate-900 text-white text-xs font-semibold shadow-2xl border border-emerald-500/40 animate-in fade-in slide-in-from-top-4 duration-200">
+        <div className="fixed top-20 right-8 z-50 flex items-center gap-3 px-5 py-3 rounded-xl bg-slate-900 text-white text-xs font-semibold shadow-sm border border-emerald-500/40 animate-in fade-in slide-in-from-top-4 duration-200">
           <Sparkles className="w-4 h-4 text-emerald-400" />
           <span>{toastMessage}</span>
         </div>
@@ -629,7 +629,7 @@ export const HolidayAndRoutePlanningScreen: React.FC = () => {
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-3">
-            <div className="p-2.5 rounded-2xl bg-emerald-50 border border-emerald-200/80 text-brand">
+            <div className="p-2.5 rounded-md bg-emerald-50 border border-emerald-200/80 text-brand">
               <CalendarIcon className="w-6 h-6" />
             </div>
             <div>
@@ -656,7 +656,7 @@ export const HolidayAndRoutePlanningScreen: React.FC = () => {
               setFormName('');
               setIsHolidayModalOpen(true);
             }}
-            className="flex items-center gap-2 px-4 py-2 rounded-xl bg-brand text-white text-xs font-bold hover:bg-[var(--brand-hover)] transition-all shadow-md cursor-pointer"
+            className="flex items-center gap-2 px-4 py-2 rounded-xl bg-brand text-white text-xs font-bold hover:bg-[var(--brand-hover)] transition-all shadow-sm cursor-pointer"
           >
             <Plus className="w-4 h-4 text-emerald-400" />
             + Add Operations Holiday
@@ -665,17 +665,17 @@ export const HolidayAndRoutePlanningScreen: React.FC = () => {
       </div>
 
       {/* KPI Summary Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3.5">
-        <div className="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-sm">
+      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
+        <div className="panel p-4">
           <div className="flex items-center justify-between text-slate-500 mb-1">
             <span className="text-[11px] font-bold uppercase tracking-wider">Upcoming Holidays</span>
             <CalendarIcon className="w-4 h-4 text-emerald-600" />
           </div>
-          <div className="text-lg font-bold text-slate-900">{metrics.upcomingHolidaysCount} Days</div>
+          <div className="font-mono text-lg font-semibold text-slate-900">{metrics.upcomingHolidaysCount} Days</div>
           <div className="text-[11px] text-slate-400 mt-0.5">Rules configured</div>
         </div>
 
-        <div className="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-sm">
+        <div className="panel p-4">
           <div className="flex items-center justify-between text-slate-500 mb-1">
             <span className="text-[11px] font-bold uppercase tracking-wider">Active Route Runs</span>
             <Truck className="w-4 h-4 text-blue-600" />
@@ -684,7 +684,7 @@ export const HolidayAndRoutePlanningScreen: React.FC = () => {
           <div className="text-[11px] text-slate-400 mt-0.5">Out of {metrics.totalWeeklyRuns} planned runs</div>
         </div>
 
-        <div className="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-sm">
+        <div className="panel p-4">
           <div className="flex items-center justify-between text-slate-500 mb-1">
             <span className="text-[11px] font-bold uppercase tracking-wider">Fleet Capacity Load</span>
             <Scale className="w-4 h-4 text-emerald-600" />
@@ -693,7 +693,7 @@ export const HolidayAndRoutePlanningScreen: React.FC = () => {
           <div className="text-[11px] text-slate-400 mt-0.5">Weekly volume: {metrics.totalWeeklyBookedKg}</div>
         </div>
 
-        <div className="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-sm">
+        <div className="panel p-4">
           <div className="flex items-center justify-between text-slate-500 mb-1">
             <span className="text-[11px] font-bold uppercase tracking-wider">Unassigned Exceptions</span>
             <AlertTriangle className="w-4 h-4 text-amber-500" />
@@ -705,7 +705,7 @@ export const HolidayAndRoutePlanningScreen: React.FC = () => {
         <Button aria-label="Open Settings to edit weight ranges & bulk limit"
           type="button"
           onClick={() => setActiveTab('SETTINGS')}
-          className="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-sm text-left hover:border-amber-400 hover:shadow-md transition-all cursor-pointer w-full"
+          className="panel p-4 text-left hover:border-amber-400 hover:shadow-sm transition-all cursor-pointer w-full"
           title="Open Settings to edit weight ranges & bulk limit"
         >
           <div className="flex items-center justify-between text-slate-500 mb-1">
@@ -716,7 +716,7 @@ export const HolidayAndRoutePlanningScreen: React.FC = () => {
           <div className="text-[11px] text-amber-700 mt-0.5 font-bold">Open Settings → edit weight ranges</div>
         </Button>
 
-        <div className="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-sm">
+        <div className="panel p-4">
           <div className="flex items-center justify-between text-slate-500 mb-1">
             <span className="text-[11px] font-bold uppercase tracking-wider">Lock-in Window</span>
             <Clock className="w-4 h-4 text-slate-600" />
@@ -786,7 +786,7 @@ export const HolidayAndRoutePlanningScreen: React.FC = () => {
       {activeTab === 'CALENDAR' && (
         <div className="space-y-6">
           {/* Calendar Header */}
-          <div className="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div className="panel p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
             <div className="flex items-center gap-3">
               <span className="font-bold text-slate-900 text-base">{currentMonth}</span>
               <span className="text-xs text-slate-500 font-semibold">• Andhra Pradesh Scrap Operations</span>
@@ -812,8 +812,8 @@ export const HolidayAndRoutePlanningScreen: React.FC = () => {
           </div>
 
           {/* 7-Col Month Grid */}
-          <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-4">
-            <div className="grid grid-cols-7 gap-2 text-center text-xs font-bold text-slate-400 uppercase tracking-wider pb-3 border-b border-slate-100">
+          <div className="bg-white rounded-md border border-border shadow-sm p-4 overflow-x-auto">
+            <div className="grid min-w-[560px] grid-cols-7 gap-2 text-center text-xs font-bold text-slate-400 uppercase tracking-wider pb-3 border-b border-slate-100">
               <div>Sun</div>
               <div>Mon</div>
               <div>Tue</div>
@@ -823,7 +823,7 @@ export const HolidayAndRoutePlanningScreen: React.FC = () => {
               <div>Sat</div>
             </div>
 
-            <div className="grid grid-cols-7 gap-2 mt-3">
+            <div className="grid min-w-[560px] grid-cols-7 gap-2 mt-3">
               {Array.from({ length: new Date(calendarYear, calendarMonth, 1).getDay() }).map((_, index) => (
                 <div key={`empty-${index}`} className="h-28 rounded-xl bg-slate-50/40 border border-slate-100/60 p-2" />
               ))}
@@ -902,7 +902,7 @@ export const HolidayAndRoutePlanningScreen: React.FC = () => {
           </div>
 
           {/* Configured Holidays List Table */}
-          <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+          <div className="panel overflow-hidden">
             <div className="p-4 border-b border-slate-100 flex items-center justify-between">
               <h3 className="font-bold text-slate-900 text-lg">Configured Operations Holiday Master List</h3>
               <span className="text-xs text-slate-400">Total {holidays.length} rules</span>
@@ -1001,7 +1001,7 @@ export const HolidayAndRoutePlanningScreen: React.FC = () => {
       {/* TAB 2: WEEKLY ROUTE RUN MASTER MATRIX */}
       {activeTab === 'MATRIX' && (
         <div className="space-y-4">
-          <div className="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div className="panel p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
             <div>
               <h3 className="font-bold text-slate-900 text-lg">Weekly Route Run Master Matrix</h3>
               <p className="text-xs text-slate-500 mt-0.5">
@@ -1029,7 +1029,7 @@ export const HolidayAndRoutePlanningScreen: React.FC = () => {
               return (
                 <div
                   key={idx}
-                  className="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-sm hover:shadow-md transition-all space-y-3"
+                  className="panel p-4 hover:shadow-sm transition-all space-y-3"
                 >
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
@@ -1097,7 +1097,7 @@ export const HolidayAndRoutePlanningScreen: React.FC = () => {
       {/* TAB 3: BULK AUTO-ASSIGN & EXCEPTION QUEUE */}
       {activeTab === 'UNASSIGNED_QUEUE' && (
         <div className="space-y-4">
-          <div className="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div className="panel p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
             <div>
               <div className="flex items-center gap-2">
                 <AlertTriangle className="w-4 h-4 text-amber-500" />
@@ -1105,7 +1105,7 @@ export const HolidayAndRoutePlanningScreen: React.FC = () => {
               </div>
               <p className="text-xs text-slate-500 mt-0.5">
                 Customer-booked slots awaiting admin accept + employee assignment. Prefer{' '}
-                <a href="/dispatch" className="text-emerald-700 font-bold underline">
+                <a href="/pickups?quick=unassigned&dispatchTools=1" className="text-emerald-700 font-bold underline">
                   Pickup Dispatch
                 </a>{' '}
                 for full assign UI.
@@ -1116,7 +1116,7 @@ export const HolidayAndRoutePlanningScreen: React.FC = () => {
             </span>
           </div>
 
-          <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+          <div className="panel overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
@@ -1211,7 +1211,7 @@ export const HolidayAndRoutePlanningScreen: React.FC = () => {
       {activeTab === 'SETTINGS' && (
         <div className="max-w-4xl space-y-5">
           {/* Section A: Customer booking weight ranges */}
-          <div className="p-5 rounded-2xl bg-white border border-slate-200/80 shadow-sm space-y-4">
+          <div className="p-5 rounded-md bg-white border border-slate-200/80 shadow-sm space-y-4">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <div className="flex items-center gap-2">
@@ -1474,7 +1474,7 @@ export const HolidayAndRoutePlanningScreen: React.FC = () => {
           </div>
 
           {/* Section B: Order / routing rules */}
-          <div className="p-5 rounded-2xl bg-white border border-slate-200/80 shadow-sm space-y-4">
+          <div className="p-5 rounded-md bg-white border border-slate-200/80 shadow-sm space-y-4">
             <h3 className="font-bold text-slate-900 text-lg">Order Rules & Bulk Commercial Limits</h3>
             <p className="text-xs text-slate-500">
               Configure parameters controlling when orders bypass normal 3-wheeler auto-routing and trigger heavy trucks.
@@ -1543,7 +1543,7 @@ export const HolidayAndRoutePlanningScreen: React.FC = () => {
             <div className="pt-3 border-t border-slate-100 flex justify-end">
               <Button
                 onClick={handleSaveOrderRules}
-                className="px-5 py-2.5 rounded-xl bg-brand text-white font-bold text-xs hover:bg-[var(--brand-hover)] transition-all cursor-pointer shadow-md"
+                className="px-5 py-2.5 rounded-xl bg-brand text-white font-bold text-xs hover:bg-[var(--brand-hover)] transition-all cursor-pointer shadow-sm"
               >
                 Save Routing Parameters
               </Button>
@@ -1555,7 +1555,7 @@ export const HolidayAndRoutePlanningScreen: React.FC = () => {
       {/* --- MODAL 1: DEFINE OPERATIONS HOLIDAY MODAL --- */}
       {isHolidayModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60  p-4">
-          <DialogSurface onClose={() => setIsHolidayModalOpen(false)} label="Define Operations Holiday" className="w-full max-w-lg bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+          <DialogSurface onClose={() => setIsHolidayModalOpen(false)} label="Define Operations Holiday" className="w-full max-w-lg bg-white rounded-md shadow-sm border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-200">
             <div className="p-5 bg-brand text-white flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <CalendarIcon className="w-5 h-5 text-emerald-400" />
@@ -1671,7 +1671,7 @@ export const HolidayAndRoutePlanningScreen: React.FC = () => {
               </Button>
               <Button
                 onClick={() => handleSimulateImpact()}
-                className="px-5 py-2 rounded-xl bg-brand text-white font-bold text-xs hover:bg-[var(--brand-hover)] transition-all cursor-pointer shadow-md flex items-center gap-2"
+                className="px-5 py-2 rounded-xl bg-brand text-white font-bold text-xs hover:bg-[var(--brand-hover)] transition-all cursor-pointer shadow-sm flex items-center gap-2"
               >
                 <Sparkles className="w-4 h-4 text-emerald-400" />
                 Simulate Holiday Impact
@@ -1684,7 +1684,7 @@ export const HolidayAndRoutePlanningScreen: React.FC = () => {
       {/* --- MODAL 2: HOLIDAY IMPACT SIMULATION & CONFIRMATION --- */}
       {isSimulationModalOpen && simulationData && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60  p-4">
-          <DialogSurface onClose={() => setIsSimulationModalOpen(false)} label="Holiday Impact Simulation" className="w-full max-w-lg bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-200 space-y-0">
+          <DialogSurface onClose={() => setIsSimulationModalOpen(false)} label="Holiday Impact Simulation" className="w-full max-w-lg bg-white rounded-md shadow-sm border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-200 space-y-0">
             <div className="p-5 bg-slate-900 text-white flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <Sparkles className="w-5 h-5 text-amber-400" />
@@ -1703,17 +1703,17 @@ export const HolidayAndRoutePlanningScreen: React.FC = () => {
 
             <div className="p-5 space-y-4 text-xs">
               <div className="grid grid-cols-3 gap-2 text-center">
-                <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200">
+                <div className="p-3 rounded-md bg-slate-50 border border-slate-200">
                   <span className="text-[11px] font-bold text-slate-400 uppercase block">Closure Date</span>
                   <span className="font-bold text-slate-900 text-xs mt-0.5 block">{formDate}</span>
                 </div>
-                <div className="p-3 rounded-2xl bg-rose-50 border border-rose-200">
+                <div className="p-3 rounded-md bg-rose-50 border border-rose-200">
                   <span className="text-[11px] font-bold text-rose-500 uppercase block">Affected Pickups</span>
                   <span className="font-bold text-rose-700 text-base mt-0.5 block">
                     {simulationData.affectedPickupsCount} Stops
                   </span>
                 </div>
-                <div className="p-3 rounded-2xl bg-emerald-50 border border-emerald-200">
+                <div className="p-3 rounded-md bg-emerald-50 border border-emerald-200">
                   <span className="text-[11px] font-bold text-emerald-600 uppercase block">Shifted To</span>
                   <span className="font-bold text-emerald-800 text-xs mt-0.5 block">
                     {simulationData.shiftsToDate}
@@ -1722,7 +1722,7 @@ export const HolidayAndRoutePlanningScreen: React.FC = () => {
               </div>
 
               {/* Customer WhatsApp Notification Preview */}
-              <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
+              <div className="p-4 rounded-md bg-slate-50 border border-slate-200 space-y-2">
                 <div className="flex items-center justify-between">
                   <span className="text-[11px] font-bold text-slate-500 uppercase flex items-center gap-1.5">
                     <Smartphone className="w-3.5 h-3.5 text-emerald-600" />
@@ -1756,7 +1756,7 @@ export const HolidayAndRoutePlanningScreen: React.FC = () => {
               </Button>
               <Button
                 onClick={handleConfirmHoliday}
-                className="px-5 py-2 rounded-xl bg-brand text-white font-bold text-xs hover:bg-[var(--brand-hover)] transition-all cursor-pointer shadow-md flex items-center gap-2"
+                className="px-5 py-2 rounded-xl bg-brand text-white font-bold text-xs hover:bg-[var(--brand-hover)] transition-all cursor-pointer shadow-sm flex items-center gap-2"
               >
                 <Check className="w-4 h-4 text-emerald-400" />
                 Confirm & Propagate Reschedule
@@ -1769,7 +1769,7 @@ export const HolidayAndRoutePlanningScreen: React.FC = () => {
       {/* --- MODAL 3: ONE-CLICK BULK VEHICLE ASSIGNMENT --- */}
       {isAssignModalOpen && selectedUnassignedItem && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60  p-4">
-          <DialogSurface onClose={() => setIsAssignModalOpen(false)} label="Assign Heavy Capacity Vehicle" className="w-full max-w-md bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+          <DialogSurface onClose={() => setIsAssignModalOpen(false)} label="Assign Heavy Capacity Vehicle" className="w-full max-w-md bg-white rounded-md shadow-sm border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-200">
             <div className="p-5 bg-brand text-white flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <Truck className="w-5 h-5 text-amber-400" />
@@ -1784,7 +1784,7 @@ export const HolidayAndRoutePlanningScreen: React.FC = () => {
             </div>
 
             <div className="p-5 space-y-4 text-xs">
-              <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-1.5">
+              <div className="p-3.5 rounded-md bg-slate-50 border border-slate-200 space-y-1.5">
                 <div className="flex justify-between font-bold text-slate-900">
                   <span>{selectedUnassignedItem.customerName}</span>
                   <span className="data-value font-mono text-emerald-800">{selectedUnassignedItem.estimatedWeightKg} kg</span>
@@ -1838,7 +1838,7 @@ export const HolidayAndRoutePlanningScreen: React.FC = () => {
               </Button>
               <Button
                 onClick={handleAssignBulkPickup}
-                className="px-5 py-2 rounded-xl bg-brand text-white font-bold text-xs hover:bg-[var(--brand-hover)] transition-all cursor-pointer shadow-md flex items-center gap-2"
+                className="px-5 py-2 rounded-xl bg-brand text-white font-bold text-xs hover:bg-[var(--brand-hover)] transition-all cursor-pointer shadow-sm flex items-center gap-2"
               >
                 <Check className="w-4 h-4 text-emerald-400" />
                 Confirm Assignment
@@ -1851,7 +1851,7 @@ export const HolidayAndRoutePlanningScreen: React.FC = () => {
       {/* --- MODAL 4: INSPECT ROUTE STOPS SEQUENCE --- */}
       {inspectingRouteCell && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60  p-4">
-          <DialogSurface onClose={() => setInspectingRouteCell(null)} label="• Route Sequence" className="w-full max-w-lg bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+          <DialogSurface onClose={() => setInspectingRouteCell(null)} label="• Route Sequence" className="w-full max-w-lg bg-white rounded-md shadow-sm border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-200">
             <div className="p-5 bg-slate-900 text-white flex items-center justify-between">
               <div>
                 <h3 className="font-bold text-lg">
@@ -1915,3 +1915,4 @@ export const HolidayAndRoutePlanningScreen: React.FC = () => {
     </div>
   );
 };
+
