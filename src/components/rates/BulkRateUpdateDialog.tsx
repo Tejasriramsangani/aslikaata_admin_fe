@@ -9,8 +9,13 @@ type PricingModel = 'FIXED_PER_KG' | 'FIXED_PER_PIECE' | 'RANGE_PER_PIECE';
 type Product = { id: string; name: string; code: string; categoryId: string; categoryName: string; pricingModel: PricingModel; activeRateId?: string; ratePerKgPaise?: number; ratePerPiecePaise?: number; minimumPerPiecePaise?: number; maximumPerPiecePaise?: number };
 type Category = { id: string; name: string };
 
-const money = (paise?: number) => paise == null ? '—' : `₹${(paise / 100).toFixed(2)}`;
-const toPaise = (rupees: string) => /^\d+(?:\.\d{1,2})?$/.test(rupees.trim()) ? Math.round(Number(rupees) * 100) : NaN;
+const money = (paise?: number) => paise == null || !Number.isFinite(paise) ? '—' : `₹${(paise / 100).toFixed(2)}`;
+const toPaise = (rupees: string): number => {
+  const trimmed = rupees.trim();
+  if (!/^\d+(?:\.\d{1,2})?$/.test(trimmed)) return NaN;
+  const [whole, frac = ''] = trimmed.split('.');
+  return Number(whole) * 100 + Number((frac + '00').slice(0, 2));
+};
 const fromPaise = (paise?: number) => paise == null ? '' : (paise / 100).toFixed(2);
 
 export function BulkRateUpdateDialog({ onClose, onPublished }: { onClose: () => void; onPublished: () => void }) {
@@ -83,10 +88,29 @@ export function BulkRateUpdateDialog({ onClose, onPublished }: { onClose: () => 
   }), [selected, newValues]);
 
   const publish = async () => {
-    if (!reason.trim()) { setError('A change reason is required.'); return; }
-    if (!updates.length) { setError('Select at least one product.'); return; }
-    if (updates.some((item) => Object.values(item).some((v) => typeof v === 'number' && (!Number.isSafeInteger(v) || v <= 0)) || ('minimumPerPiece' in item && Number(item.minimumPerPiece) > Number(item.maximumPerPiece)))) {
-      setError('Enter rates in rupees with up to two decimal places; range minimum cannot exceed maximum.'); return;
+    if (!updates.length) { setError('Please select at least one product.'); return; }
+    if (!reason.trim()) { setError('Please provide a reason for updating the rates.'); return; }
+    for (const product of Object.values(selected)) {
+      const pair = newValues[product.id] || { first: '', second: '' };
+      const validateInput = (raw: string) => {
+        const trimmed = raw.trim();
+        if (!trimmed) return 'Please enter a valid scrap rate.';
+        if (!/^\d+(?:\.\d+)?$/.test(trimmed)) return 'Please enter a valid scrap rate.';
+        if (/^\d+\.\d{3,}$/.test(trimmed)) return 'Enter a maximum of two decimal places.';
+        const paise = toPaise(trimmed);
+        if (!Number.isSafeInteger(paise) || paise <= 0) return 'Enter a price greater than ₹0.';
+        return null;
+      };
+      const firstErr = validateInput(pair.first);
+      if (firstErr) { setError(`${product.name}: ${firstErr}`); return; }
+      if (product.pricingModel === 'RANGE_PER_PIECE') {
+        const secondErr = validateInput(pair.second);
+        if (secondErr) { setError(`${product.name} (max): ${secondErr}`); return; }
+        if (toPaise(pair.first) > toPaise(pair.second)) {
+          setError(`${product.name}: Minimum rate cannot exceed maximum rate.`);
+          return;
+        }
+      }
     }
     if (!window.confirm(`Publish ${updates.length} rate revisions atomically? All changes will share the reason “${reason.trim()}”.`)) return;
     setBusy(true); setError('');
@@ -96,8 +120,8 @@ export function BulkRateUpdateDialog({ onClose, onPublished }: { onClose: () => 
     onPublished();
   };
 
-  return <DialogSurface label="Update Scrap Rates" onClose={onClose} className="max-h-[92vh] w-full max-w-5xl overflow-y-auto bg-card p-4 sm:p-6">
-    <div className="flex flex-wrap items-start justify-between gap-3"><div><h2 className="text-xl font-bold">Update Scrap Rates</h2><p className="mt-1 text-sm text-muted-foreground">Review every change before atomic publishing. Rates are stored in integer paise.</p></div><Button variant="ghost" onClick={onClose}>Close</Button></div>
+  return <DialogSurface label="Update Scrap Rates" onClose={onClose} className="max-h-[92dvh] w-full max-w-5xl overflow-y-auto bg-card p-4 sm:p-6">
+    <div className="flex flex-wrap items-start justify-between gap-3"><div><h2 className="text-xl font-bold">Update Scrap Rates</h2><p className="mt-1 text-sm text-muted-foreground">Review every change before atomic publishing.</p></div><Button variant="ghost" onClick={onClose}>Close</Button></div>
     <div className="mt-4 grid gap-3 sm:grid-cols-3">
       <label className="text-xs text-muted-foreground">Category<select value={categoryId} onChange={(e) => { setPage(1); setCategoryId(e.target.value); }} className={`${controlClass} mt-1 w-full`}><option value="">All categories</option>{categories.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
       <label className="text-xs text-muted-foreground">Search products<span className="relative mt-1 block"><Search className="absolute left-2.5 top-2.5 size-4"/><input value={query} onChange={(e) => { setPage(1); setQuery(e.target.value); }} className={`${controlClass} w-full pl-8`} placeholder="Name or product code" /></span></label>
@@ -107,14 +131,14 @@ export function BulkRateUpdateDialog({ onClose, onPublished }: { onClose: () => 
       {adjustment !== 'NONE' && <><label className="text-xs">Direction<select className={`${controlClass} mt-1 block`} value={direction} onChange={(e) => setDirection(e.target.value as typeof direction)}><option value="INCREASE">Increase</option><option value="DECREASE">Decrease</option></select></label><label className="text-xs">Amount<input type="number" min="0.01" step="0.01" value={adjustmentValue} onChange={(e) => setAdjustmentValue(e.target.value)} className={`${controlClass} mt-1 block w-36`} /></label><Button size="sm" variant="outline" onClick={applyAdjustment}>Apply to selected</Button></>}
       <span className="ml-auto text-xs text-muted-foreground">{Object.keys(selected).length} selected</span>
     </div>
-    <div className="mt-3 max-h-72 overflow-auto rounded-md border"><table className="w-full text-sm"><thead className="sticky top-0 bg-muted text-left text-xs"><tr><th className="p-2">Pick</th><th className="p-2">Product</th><th className="p-2">Current rate</th><th className="p-2">New rate (₹)</th></tr></thead><tbody>{products.map((product) => {
+    <div className="mt-3 rounded-md border"><table className="w-full text-sm"><thead className="sticky top-0 z-10 bg-[#F4F6F4] border-b border-border text-left text-xs shadow-2xs"><tr><th className="p-2">Pick</th><th className="p-2">Product</th><th className="p-2">Current rate</th><th className="p-2">New rate (₹)</th></tr></thead><tbody>{products.map((product) => {
       const oldFirst = currentValue(product); const oldSecond = currentSecond(product); const pair = newValues[product.id] || { first: fromPaise(oldFirst), second: fromPaise(oldSecond) };
       return <tr key={product.id} className="border-t"><td className="p-2"><input type="checkbox" checked={Boolean(selected[product.id])} onChange={(e) => changeSelected(product, e.target.checked)} aria-label={`Select ${product.name}`} /></td><td className="p-2"><span className="font-medium">{product.name}</span><span className="ml-2 text-xs text-muted-foreground">{product.categoryName} · {product.pricingModel.replaceAll('_', ' ')}</span></td><td className="p-2 whitespace-nowrap">{product.pricingModel === 'RANGE_PER_PIECE' ? `${money(oldFirst)}–${money(oldSecond)}/pc` : `${money(oldFirst)}/${product.pricingModel === 'FIXED_PER_KG' ? 'kg' : 'pc'}`}</td><td className="p-2"><div className="flex gap-1"><input type="number" min="0.01" step="0.01" disabled={!selected[product.id]} value={pair.first} onChange={(e) => setNewValues((prev) => ({ ...prev, [product.id]: { ...pair, first: e.target.value } }))} aria-label={`${product.name} new rate in rupees`} className={`${controlClass} w-28`} />{product.pricingModel === 'RANGE_PER_PIECE' && <input type="number" min="0.01" step="0.01" disabled={!selected[product.id]} value={pair.second} onChange={(e) => setNewValues((prev) => ({ ...prev, [product.id]: { ...pair, second: e.target.value } }))} aria-label={`${product.name} new maximum rate in rupees`} className={`${controlClass} w-28`} />}</div></td></tr>;
     })}{!products.length && <tr><td colSpan={4} className="p-6 text-center text-muted-foreground">No active products match these filters.</td></tr>}</tbody></table><footer className="flex items-center justify-between border-t p-2 text-xs text-muted-foreground"><span>{totalProducts} products · page {page} of {Math.max(1, Math.ceil(totalProducts / 50))}</span><div className="flex gap-2"><Button size="sm" variant="outline" disabled={page <= 1} onClick={() => setPage((current) => current - 1)}>Previous</Button><Button size="sm" variant="outline" disabled={page * 50 >= totalProducts} onClick={() => setPage((current) => current + 1)}>Next</Button></div></footer></div>
     {Object.keys(selected).length > 0 && <section className="mt-3 rounded-md border bg-soft-green/40 p-3"><h3 className="text-sm font-semibold">Confirmation preview</h3><ul className="mt-2 space-y-1 text-xs">{Object.values(selected).map((product) => { const pair = newValues[product.id] || { first: '', second: '' }; return <li key={product.id}>{product.name}: {product.pricingModel === 'RANGE_PER_PIECE' ? `${money(currentValue(product))}–${money(currentSecond(product))} → ${money(toPaise(pair.first))}–${money(toPaise(pair.second))}/pc` : `${money(currentValue(product))} → ${money(toPaise(pair.first))}/${product.pricingModel === 'FIXED_PER_KG' ? 'kg' : 'pc'}`}</li>; })}</ul></section>}
     <label className="mt-3 block text-xs">Required reason<input maxLength={300} value={reason} onChange={(e) => setReason(e.target.value)} className={`${controlClass} mt-1 w-full`} placeholder="e.g. Weekly supplier market review" /></label>
     {error && <p role="alert" className="mt-3 rounded-md border border-destructive/30 bg-danger-soft p-3 text-sm text-destructive">{error}</p>}
-    <div className="mt-4 flex justify-end gap-2"><Button variant="outline" onClick={onClose}>Cancel</Button><Button loading={busy} disabled={busy || !reason.trim() || updates.length === 0} onClick={() => void publish()}>Publish {updates.length} rates</Button></div>
+    <div className="mt-4 flex justify-end gap-2"><Button variant="outline" onClick={onClose}>Cancel</Button><Button loading={busy} disabled={busy || !reason.trim() || updates.length === 0} onClick={() => void publish()}>Publish {updates.length} {updates.length === 1 ? 'rate' : 'rates'}</Button></div>
   </DialogSurface>;
 }
 

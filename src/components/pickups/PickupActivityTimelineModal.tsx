@@ -29,6 +29,7 @@ import {
 } from 'lucide-react';
 import { Button, DialogSurface, StatusBadge } from '../ui';
 import { adminApiClient } from '../../lib/api-client';
+import { useAdminAuth } from '../../context/AdminAuthContext';
 
 export interface TimelineEventItem {
   _id: string;
@@ -65,6 +66,7 @@ export interface ActivityPickupDetails {
     vehicleType?: string;
     vehicleNumber?: string;
     assignedAt?: string;
+    acceptedAt?: string | null;
   } | null;
   stopSequence?: number | null;
   closure?: {
@@ -92,6 +94,7 @@ export interface WeighedItem {
 export interface ActivityReport {
   pickup: ActivityPickupDetails;
   events: TimelineEventItem[];
+  durations?: Record<string, { milliseconds: number | null; state: 'COMPLETED' | 'ACTIVE' | 'INTERRUPTED' | 'UNAVAILABLE' }>;
   items: WeighedItem[];
   totals: {
     grossWeightGrams?: number;
@@ -103,6 +106,7 @@ export interface ActivityReport {
     type: string;
     amount: number;
     status: string;
+    payoutStatus?: string | null;
     settledAt?: string;
     receiptNumber?: string;
   } | null;
@@ -163,14 +167,38 @@ export const PickupActivityTimelineModal: React.FC<PickupActivityTimelineModalPr
   onClose,
   onAssignClick,
 }) => {
+  const { admin } = useAdminAuth();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [data, setData] = useState<ActivityReport | null>(null);
+  const [fetchedAt, setFetchedAt] = useState<number | null>(null);
   const [refreshIndex, setRefreshIndex] = useState(0);
+  const [arrivalExceptionReason, setArrivalExceptionReason] = useState('');
+  const [arrivalExceptionBusy, setArrivalExceptionBusy] = useState(false);
+  const [arrivalExceptionError, setArrivalExceptionError] = useState('');
 
   const fetchTimeline = () => {
     setLoading(true);
+    setError('');
     setRefreshIndex((p) => p + 1);
+  };
+
+  const approveArrivalException = async () => {
+    setArrivalExceptionBusy(true);
+    setArrivalExceptionError('');
+    try {
+      const result = await adminApiClient.post(`/admin/pickups/${encodeURIComponent(pickupId)}/arrival-exception`, { reason: arrivalExceptionReason.trim() });
+      if (!result.success) {
+        setArrivalExceptionError(result.error || 'Could not approve the GPS arrival exception.');
+        return;
+      }
+      setArrivalExceptionReason('');
+      fetchTimeline();
+    } catch (error) {
+      setArrivalExceptionError(error instanceof Error ? error.message : 'Could not approve the GPS arrival exception.');
+    } finally {
+      setArrivalExceptionBusy(false);
+    }
   };
 
   useEffect(() => {
@@ -183,6 +211,7 @@ export const PickupActivityTimelineModal: React.FC<PickupActivityTimelineModalPr
         if (!active) return;
         if (res.success && res.data) {
           setData(res.data);
+          setFetchedAt(Date.now());
         } else {
           setError(res.error || 'Failed to load activity timeline.');
         }
@@ -380,6 +409,21 @@ export const PickupActivityTimelineModal: React.FC<PickupActivityTimelineModalPr
             </div>
           ) : data ? (
             <>
+              {data.pickup.status === 'ON_THE_WAY'
+                && (admin?.role === 'SUPER_ADMIN' || admin?.role === 'DISPATCHER')
+                && !data.events.some((event) => event.eventType === 'ARRIVAL_EXCEPTION_APPROVED'
+                  && event.payload?.assignedAt && data.pickup.assignment?.assignedAt
+                  && new Date(String(event.payload.assignedAt)).getTime() === new Date(data.pickup.assignment.assignedAt).getTime()
+                  && fetchedAt !== null && fetchedAt - new Date(event.occurredAt).getTime() >= 0
+                  && fetchedAt !== null && fetchedAt - new Date(event.occurredAt).getTime() <= 30 * 60 * 1000) && (
+                  <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 space-y-2">
+                    <p className="text-sm font-semibold text-amber-900">GPS arrival exception</p>
+                    <p className="text-xs text-amber-800">Use only when the pickup pin or employee GPS cannot verify arrival. Approval expires after 30 minutes and applies to this assignment only. The customer QR remains mandatory.</p>
+                    <textarea aria-label="Arrival exception reason" maxLength={500} value={arrivalExceptionReason} onChange={(event) => setArrivalExceptionReason(event.target.value)} placeholder="Record the specific reason (at least 10 characters)" className="w-full rounded-md border border-amber-200 bg-white p-2 text-sm" />
+                    {arrivalExceptionError && <p role="alert" className="text-xs text-rose-700">{arrivalExceptionError}</p>}
+                    <Button type="button" disabled={arrivalExceptionBusy || arrivalExceptionReason.trim().length < 10} onClick={() => void approveArrivalException()}>{arrivalExceptionBusy ? 'Approving…' : 'Approve exception'}</Button>
+                  </div>
+                )}
               {/* Operational Snapshot Bar */}
               <div className="grid grid-cols-1 md:grid-cols-4 gap-3 bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
                 {/* Customer Details */}
@@ -536,6 +580,17 @@ export const PickupActivityTimelineModal: React.FC<PickupActivityTimelineModalPr
                 </div>
               </div>
 
+              {data.durations && <section className="rounded-xl border border-slate-200 bg-white p-4">
+                <h3 className="text-sm font-bold text-slate-900">Recorded activity durations</h3>
+                <p className="mt-1 text-xs text-slate-500">Calculated from server timestamps. Unavailable stages have no verified start or end.</p>
+                <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
+                  {Object.entries(data.durations).map(([name, duration]) => <div key={name} className="rounded-lg bg-slate-50 p-2 text-xs">
+                    <span className="block text-slate-500">{name.replace(/([A-Z])/g, ' $1').replace(/^./, (letter) => letter.toUpperCase())}</span>
+                    <strong className="text-slate-900">{duration.milliseconds === null ? duration.state.toLowerCase() : `${Math.floor(duration.milliseconds / 60000)}m ${Math.floor((duration.milliseconds % 60000) / 1000)}s${duration.state === 'ACTIVE' ? ' · active' : ''}`}</strong>
+                  </div>)}
+                </div>
+              </section>}
+
               {/* Chronological Activity Timeline */}
               <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs space-y-3">
                 <div className="flex items-center justify-between border-b border-slate-100 pb-2">
@@ -591,6 +646,14 @@ export const PickupActivityTimelineModal: React.FC<PickupActivityTimelineModalPr
                               {ev.payload.reason && (
                                 <span className="bg-amber-50 text-amber-800 border border-amber-200 px-2 py-0.5 rounded font-medium">
                                   Reason: {ev.payload.reason}
+                                </span>
+                              )}
+                              {ev.eventType === 'STATUS_ARRIVED' && ev.payload.arrivalEvidence && (
+                                <span className="rounded border border-slate-200 bg-white px-2 py-0.5 text-slate-700">
+                                  GPS: {ev.payload.arrivalEvidence.verificationResult === 'GPS_WITHIN_RADIUS' ? 'within configured area' : ev.payload.arrivalEvidence.verificationResult === 'ADMIN_APPROVED_EXCEPTION' ? 'Admin exception' : 'not verified'}
+                                  {ev.payload.arrivalEvidence.exceptionReason ? ` · ${ev.payload.arrivalEvidence.exceptionReason}` : ''}
+                                  {typeof ev.payload.arrivalEvidence.distanceMeters === 'number' ? ` · ${Math.round(ev.payload.arrivalEvidence.distanceMeters)} m from pickup pin` : ''}
+                                  {typeof ev.payload.arrivalEvidence.accuracyMeters === 'number' ? ` · ±${Math.round(ev.payload.arrivalEvidence.accuracyMeters)} m accuracy` : ''}
                                 </span>
                               )}
                               {ev.payload.notes && (
@@ -707,10 +770,10 @@ export const PickupActivityTimelineModal: React.FC<PickupActivityTimelineModalPr
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-bold text-emerald-900 uppercase tracking-wider flex items-center gap-1.5">
                       <Coins className="w-4 h-4 text-emerald-700" />
-                      Settlement Payout Record
+                      Settlement Record
                     </span>
                     <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800 uppercase">
-                      {data.settlement.status}
+                      {data.settlement.payoutStatus === 'CONFIRMED' ? 'Payment confirmed' : data.settlement.payoutStatus === 'PENDING_CONFIRMATION' || (!data.settlement.payoutStatus && data.settlement.type === 'UPI') ? 'Payment pending' : 'Payment unconfirmed'}
                     </span>
                   </div>
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">

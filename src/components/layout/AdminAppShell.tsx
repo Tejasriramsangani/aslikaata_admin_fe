@@ -42,7 +42,7 @@ export const AdminAppShell: React.FC<{ children: React.ReactNode }> = ({ childre
       <AdminSidebar />
 
       {/* Main Workspace */}
-      <div className="flex-1 flex flex-col min-w-0 overflow-x-hidden">
+      <div className="flex-1 flex flex-col min-w-0 overflow-x-clip">
         {/* Header Command Bar */}
         <AdminTopHeader />
 

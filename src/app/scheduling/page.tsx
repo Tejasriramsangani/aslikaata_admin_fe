@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { AdminAppShell } from '../../components/layout/AdminAppShell';
 import { useAdminAuth } from '../../context/AdminAuthContext';
 import { adminApiClient } from '../../lib/api-client';
+import { AppVersionSettingsPanel } from '../../components/settings/AppVersionSettingsPanel';
 
 interface Slot { _id: string; displayLabel: string; startTime: string; endTime: string; maxPickups: number }
 export default function SchedulingPage() {
@@ -44,5 +45,6 @@ export default function SchedulingPage() {
     <div className="panel overflow-x-auto"><table className="w-full text-sm"><thead><tr><th className="whitespace-nowrap px-3 py-2.5">Slot</th><th className="whitespace-nowrap px-3 py-2.5">Start</th><th className="whitespace-nowrap px-3 py-2.5">End</th><th className="whitespace-nowrap px-3 py-2.5">Capacity</th></tr></thead><tbody>{slots?.map((slot) => <tr key={slot._id} className="border-t border-slate-100"><td className="whitespace-nowrap px-3 py-2.5">{slot.displayLabel}</td><td className="whitespace-nowrap px-3 py-2.5">{slot.startTime}</td><td className="whitespace-nowrap px-3 py-2.5">{slot.endTime}</td><td className="whitespace-nowrap px-3 py-2.5">{slot.maxPickups}</td></tr>)}</tbody></table>{!slots && !error && <p className="p-4 text-sm">Loading slots…</p>}{slots?.length === 0 && <p className="p-4 text-sm">No active slots configured.</p>}</div>
     {admin?.role === 'SUPER_ADMIN' && <form onSubmit={(event) => void submit(event)} className="flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 bg-white p-4"><label className="grid gap-1 text-sm">Start<input className={field} type="time" required value={start} onChange={(event) => setStart(event.target.value)} /></label><label className="grid gap-1 text-sm">End<input className={field} type="time" required value={end} onChange={(event) => setEnd(event.target.value)} /></label><label className="grid gap-1 text-sm">Capacity<input className={field} type="number" min="1" max="10000" required value={capacity} onChange={(event) => setCapacity(event.target.value)} /></label><button type="submit" disabled={busy} className="rounded-lg bg-primary px-4 py-2 text-white disabled:opacity-50">{busy ? 'Saving…' : 'Add slot'}</button></form>}
     <p className="text-sm text-slate-500">Slot creation requires a transaction-capable database. Booking capacity is subject to the existing booking implementation and has not yet been verified for concurrent requests.</p>
+    {admin?.role === 'SUPER_ADMIN' && <AppVersionSettingsPanel />}
   </div></AdminAppShell>;
 }

@@ -20,6 +20,7 @@ import {
   UserCog,
   LayoutDashboard,
   ClipboardList,
+  Camera,
   UserPlus,
   Wallet,
   X,
@@ -29,7 +30,7 @@ import { useAdminAuth } from '../../context/AdminAuthContext';
 import { canAccessPath, ROLE_LABELS } from '../../lib/permissions';
 
 interface NavItem {
-  id: AdminNavSection | 'dashboard' | 'picker-requests' | 'pickups' | 'customers' | 'service-areas' | 'weight-ranges' | 'scheduling' | 'finance';
+  id: AdminNavSection | 'dashboard' | 'picker-requests' | 'pickups' | 'pickup-evidence' | 'customers' | 'service-areas' | 'weight-ranges' | 'scheduling' | 'finance';
   href: string;
   label: string;
   icon: React.ComponentType<{ className?: string }>;
@@ -55,6 +56,12 @@ const NAV_GROUPS: NavGroup[] = [
         href: '/pickups',
         label: 'Pickup Management',
         icon: ClipboardList,
+      },
+      {
+        id: 'pickup-evidence',
+        href: '/pickups/evidence',
+        label: 'Pickup Photo Evidence',
+        icon: Camera,
       },
       {
         id: 'customers',
@@ -268,16 +275,17 @@ export const AdminSidebar: React.FC = () => {
                 const isActive =
                   item.href === '/'
                     ? pathname === '/'
-                    : pathname.startsWith(item.href);
+                    : (pathname === item.href || pathname.startsWith(`${item.href}/`)) &&
+                      !(item.href === '/pickups' && (pathname === '/pickups/evidence' || pathname.startsWith('/pickups/evidence/')));
 
                 return (
                   <Link
-                    key={item.id}
+                    key={`${group.groupTitle}:${item.href}`}
                     href={item.href}
                     aria-current={isActive ? 'page' : undefined}
                     onClick={() => {
                       setIsMobileNavOpen(false);
-                      if (item.id !== 'dashboard' && item.id !== 'picker-requests' && item.id !== 'pickups' && item.id !== 'customers' && item.id !== 'service-areas' && item.id !== 'weight-ranges' && item.id !== 'scheduling') {
+                      if (item.id !== 'dashboard' && item.id !== 'picker-requests' && item.id !== 'pickups' && item.id !== 'pickup-evidence' && item.id !== 'customers' && item.id !== 'service-areas' && item.id !== 'weight-ranges' && item.id !== 'scheduling') {
                         setActiveSection(item.id as AdminNavSection);
                       }
                     }}

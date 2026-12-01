@@ -31,7 +31,7 @@ export function ProductTransactionsDialog({ productId, productName, onClose }: {
     });
     return () => { active = false; };
   }, [productId, page, filters]);
-  return <DialogSurface label={`${productName} completed transactions`} onClose={onClose} className="max-h-[90vh] w-full max-w-5xl overflow-y-auto bg-card p-4">
+  return <DialogSurface label={`${productName} completed transactions`} onClose={onClose} className="max-h-[90dvh] w-full max-w-5xl overflow-y-auto bg-card p-4">
     <div className="flex items-start justify-between gap-3"><div><h2 className="text-lg font-bold">{productName} transactions</h2><p className="text-xs text-muted-foreground">Completed pickups and their saved product prices.</p></div><Button size="sm" variant="outline" onClick={onClose}>Close</Button></div>
     {error && <p role="alert" className="mt-3 text-sm text-destructive">{error}</p>}
     {!report && !error && <p className="mt-4 text-sm">Loading transactions…</p>}

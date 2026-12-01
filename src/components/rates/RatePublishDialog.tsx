@@ -25,7 +25,7 @@ const parsePaise = (value: string) => /^\d+(?:\.\d{1,2})?$/.test(value.trim()) ?
 const rateChange = (previous: number | undefined, next: number) => {
   if (previous == null) return 'First published rate';
   const difference = next - previous;
-  const sign = difference > 0 ? '+' : difference < 0 ? '−' : '';
+  const sign = difference > 0 ? '+' : difference < 0 ? '?' : '';
   const percentage = previous > 0 ? ` (${sign}${Math.abs((difference / previous) * 100).toFixed(2)}%)` : '';
   return `${sign}${money(Math.abs(difference))}${percentage}`;
 };
@@ -76,7 +76,7 @@ export function RatePublishDialog({ material, onClose, onPublished }: { material
     onPublished();
   };
 
-  return <DialogSurface label="Publish scrap rate" onClose={onClose} className="max-h-[90vh] w-full max-w-lg overflow-y-auto bg-card p-4">
+  return <DialogSurface label="Publish scrap rate" onClose={onClose} className="max-h-[90dvh] w-full max-w-lg overflow-y-auto bg-card p-4">
     <div className="flex items-center gap-3">
       {material.imageUrl ? <img src={material.imageUrl} alt={`${material.name} product`} className="size-14 rounded-md border object-cover" /> : <div className="flex size-14 items-center justify-center rounded-md border bg-muted text-xs text-muted-foreground">No image</div>}
       <div><h2 className="text-lg font-bold">Update Scrap Rate</h2><p className="text-sm text-muted-foreground">{material.name} · {material.pricingModel.replaceAll('_', ' ')}</p></div>

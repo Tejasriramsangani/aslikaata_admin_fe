@@ -41,6 +41,7 @@ export interface ScrapProductRateRow {
   // 5. Meta
   isActive: boolean; // product enabled (shown in customer + employee apps)
   categoryActive: boolean; // parent category enabled
+  hasPublishedRate: boolean;
   historyCount: number;
   updatedAt: string;
 }
@@ -74,7 +75,7 @@ export const RatesAndMarginScreen: React.FC = () => {
   const [rateHistory, setRateHistory] = useState<RateHistoryRow[]>([]);
   const [loadError, setLoadError] = useState('');
   const [reloadKey, setReloadKey] = useState(0);
-  const bulkCategories = categoryRows.filter((category) => ratesList.some((row) => row.categoryId === category.id));
+  const bulkCategories = categoryRows.filter((category) => ratesList.some((row) => row.categoryId === category.id && row.hasPublishedRate));
   const bulkCategoryId = bulkCategories.some((category) => category.id === bulkCategory)
     ? bulkCategory
     : bulkCategories[0]?.id || '';
@@ -86,12 +87,14 @@ export const RatesAndMarginScreen: React.FC = () => {
         // Admin catalog = every category/product (including hidden) + full margin detail.
         const res = await adminApiClient.get<AdminCatalogCategory[]>('/admin/catalog');
         if (res.success && Array.isArray(res.data)) {
-          const mapped: ScrapProductRateRow[] = res.data
+          const activeCategories = res.data.filter((cat) => cat.isActive !== false);
+          const mapped: ScrapProductRateRow[] = activeCategories
             .map((cat) =>
               (cat.products || [])
                 // This legacy margin editor is per-KG only. Unit-aware piece rates
                 // are managed in Categories & rates and must not appear as ₹0/kg.
-                .filter((prod) => (prod.pricingModel || prod.activeRate?.pricingModel || 'FIXED_PER_KG') === 'FIXED_PER_KG')
+                .filter((prod) => prod.isActive !== false &&
+                  (prod.pricingModel || prod.activeRate?.pricingModel || 'FIXED_PER_KG') === 'FIXED_PER_KG')
                 .map((prod) => {
                 const rate = prod.activeRate || {};
                 const customerRate = Number(rate.ratePerKgPaise ?? 0) / 100;
@@ -118,7 +121,7 @@ export const RatesAndMarginScreen: React.FC = () => {
                   categoryName: cat.name || 'General',
                   name: prod.name,
                   code: prod.code || prod.name.toLowerCase().replace(/\s+/g, '_'),
-                  emoji: prod.emoji || cat.emoji || '📦',
+                  emoji: prod.emoji || cat.emoji || 'ðŸ“¦',
                   marketBenchmarkRateRupees: benchmark,
                   marketName: '—',
                   lastMarketSync: rate.effectiveFrom || '—',
@@ -130,6 +133,7 @@ export const RatesAndMarginScreen: React.FC = () => {
                   bulkTier2PremiumRupees: 0,
                   isActive: prod.isActive !== false,
                   categoryActive: cat.isActive !== false,
+                  hasPublishedRate: Boolean(rate.id && customerRate > 0),
                   historyCount: 0,
                   updatedAt: updatedAtValue
                     ? new Date(updatedAtValue).toLocaleDateString()
@@ -140,10 +144,10 @@ export const RatesAndMarginScreen: React.FC = () => {
             .flat();
 
           setCategoryRows(
-            res.data.map((cat) => ({
+            activeCategories.map((cat) => ({
               id: String(cat.id),
               name: cat.name,
-              emoji: cat.emoji || '📦',
+              emoji: cat.emoji || 'ðŸ“¦',
               isActive: cat.isActive !== false,
               productCount: (cat.products || []).length,
               updatedAt: cat.updatedAt,
@@ -250,6 +254,10 @@ export const RatesAndMarginScreen: React.FC = () => {
   // Save product rate to backend API
   const handleSaveProductRate = async (row: ScrapProductRateRow) => {
     const ratePaise = Math.round(row.calculatedCustomerRateRupees * 100);
+    if (!Number.isSafeInteger(ratePaise) || ratePaise <= 0) {
+      showToast(`Set a valid published price for ${row.name} in Scrap Catalogue before enabling it.`);
+      return;
+    }
     try {
       const res = await adminApiClient.post('/admin/catalog/rates', {
         productId: row.productId,
@@ -288,7 +296,7 @@ export const RatesAndMarginScreen: React.FC = () => {
   // Bulk category adjustment handler
   const handleApplyBulkCategoryAdjustment = async () => {
     const matching = ratesList.filter(
-      (item) => item.categoryId === bulkCategoryId,
+      (item) => item.categoryId === bulkCategoryId && item.hasPublishedRate,
     );
     const adjusted = matching.map((item) => {
         const newMargin = Math.abs(bulkDeltaRupees);
@@ -342,7 +350,7 @@ export const RatesAndMarginScreen: React.FC = () => {
 
   // Overall Market Health Metrics
   const metrics = useMemo(() => {
-    const liveRates = ratesList.filter((r) => r.isActive && r.categoryActive);
+    const liveRates = ratesList.filter((r) => r.isActive && r.categoryActive && r.hasPublishedRate);
     const totalCount = liveRates.length;
     let totalMarginRupees = 0;
     liveRates.forEach((r) => {
@@ -392,7 +400,7 @@ export const RatesAndMarginScreen: React.FC = () => {
               Scrap Rates & Profit Margin Architecture
             </h2>
             <p className="text-xs text-slate-500 max-w-2xl leading-relaxed">
-              Wholesale benchmark tracking for paper mills, plastic pelletizers, and metal smelters. 
+              Wholesale benchmark tracking for paper mills, plastic pelletizers, and metal smelters.
               Adjust your buying discount or acquisition premiums with instant customer app catalog sync.
             </p>
           </div>
@@ -574,7 +582,7 @@ export const RatesAndMarginScreen: React.FC = () => {
                       >
                         {p.name}{' '}
                         <span className="data-value font-bold">
-                          ₹{p.calculatedCustomerRateRupees.toFixed(2)}
+                          {p.hasPublishedRate ? `₹${p.calculatedCustomerRateRupees.toFixed(2)}` : 'Rate not configured'}
                         </span>
                       </span>
                     ))}
@@ -654,8 +662,9 @@ export const RatesAndMarginScreen: React.FC = () => {
             <tbody className="divide-y divide-slate-100">
               {filteredProducts.map((row) => {
                 const spreadPerKg = row.marketBenchmarkRateRupees - row.calculatedCustomerRateRupees;
-                const spreadPct = ((spreadPerKg / row.marketBenchmarkRateRupees) * 100).toFixed(1);
-                const isHealthySpread = spreadPerKg > 0;
+                const spreadPct = row.hasPublishedRate && row.marketBenchmarkRateRupees > 0
+                  ? ((spreadPerKg / row.marketBenchmarkRateRupees) * 100).toFixed(1) : '—';
+                const isHealthySpread = row.hasPublishedRate && spreadPerKg > 0;
 
                 return (
                   <tr
@@ -787,12 +796,12 @@ export const RatesAndMarginScreen: React.FC = () => {
                     <td className="py-3.5 px-4 bg-emerald-50/50">
                       <div className="flex items-baseline gap-1">
                         <span className="data-value text-sm font-bold text-brand">
-                          ₹{row.calculatedCustomerRateRupees.toFixed(2)}
+                          {row.hasPublishedRate ? `₹${row.calculatedCustomerRateRupees.toFixed(2)}` : 'Not configured'}
                         </span>
                         <span className="text-[11px] font-bold text-emerald-800">/kg</span>
                       </div>
                       <span className="text-[11px] font-semibold text-emerald-700/80 block mt-0.5">
-                        Customer App Live Rate
+                        {row.hasPublishedRate ? 'Customer App Live Rate' : 'Rate pending · unavailable for collection'}
                       </span>
                     </td>
 
@@ -801,19 +810,19 @@ export const RatesAndMarginScreen: React.FC = () => {
                       <div className="flex flex-col gap-1 w-28">
                         <div className="flex items-center justify-between text-[11px] font-bold">
                           <span className={isHealthySpread ? 'text-emerald-700' : 'text-rose-600'}>
-                            ₹{spreadPerKg.toFixed(2)}/kg
+                            {row.hasPublishedRate ? `₹${spreadPerKg.toFixed(2)}/kg` : '—'}
                           </span>
-                          <span className="text-slate-400 font-semibold">{spreadPct}%</span>
+                          <span className="text-slate-400 font-semibold">{spreadPct === '—' ? '—' : `${spreadPct}%`}</span>
                         </div>
                         {/* Spread bar */}
-                        <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                        {row.hasPublishedRate && <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
                           <div
                             className={`h-full rounded-full ${
                               isHealthySpread ? 'bg-emerald-500' : 'bg-rose-500'
                             }`}
                             style={{ width: `${Math.min(100, Math.max(5, parseFloat(spreadPct) * 4))}%` }}
                           />
-                        </div>
+                        </div>}
                       </div>
                     </td>
 
@@ -938,7 +947,7 @@ export const RatesAndMarginScreen: React.FC = () => {
 
               <div className="p-3 rounded-md bg-emerald-50 border border-emerald-200 text-center">
                 <span className="text-[11px] font-bold text-emerald-900">
-                  💡 Digital scale calibrated on every doorstep visit.
+                  ðŸ’¡ Digital scale calibrated on every doorstep visit.
                 </span>
               </div>
             </div>
@@ -961,7 +970,7 @@ export const RatesAndMarginScreen: React.FC = () => {
       {/* Rate History Audit Modal */}
       {activeHistoryItem && (
         <div className="fixed inset-0 z-50 bg-slate-950/60  flex items-center justify-center p-4 animate-in fade-in">
-          <DialogSurface onClose={() => setActiveHistoryItem(null)} label="— Rate Revision History" className="bg-white w-full max-w-lg rounded-md p-6 shadow-sm border border-slate-200 max-h-[85vh] flex flex-col">
+          <DialogSurface onClose={() => setActiveHistoryItem(null)} label="— Rate Revision History" className="bg-white w-full max-w-lg rounded-md p-6 shadow-sm border border-slate-200 max-h-[85dvh] flex flex-col">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <div className="flex items-center gap-2.5">
                 <span className="text-2xl">{activeHistoryItem.emoji}</span>

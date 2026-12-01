@@ -230,6 +230,22 @@ class AdminApiClient {
     }
   }
 
+  public async getBlob(endpoint: string): Promise<Blob | null> {
+    const url = `${getApiBaseUrl()}${endpoint}`;
+    const headers = new Headers();
+    const token = this.getAccessToken();
+    if (token) headers.set('Authorization', `Bearer ${token}`);
+    if (this.serviceLocationId && this.serviceLocationId !== 'all') {
+      headers.set('x-service-location-id', this.serviceLocationId);
+    }
+    try {
+      const response = await fetch(url, { method: 'GET', headers, cache: 'no-store' });
+      return response.ok ? await response.blob() : null;
+    } catch {
+      return null;
+    }
+  }
+
   public get<T = any>(endpoint: string) {
     return this.request<T>(endpoint, 'GET');
   }

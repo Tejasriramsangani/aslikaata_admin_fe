@@ -11,7 +11,7 @@ const date = (value?: string | null) => value ? new Intl.DateTimeFormat('en-IN',
 const rate = (model: Model, kg?: number | null, piece?: number | null, min?: number | null, max?: number | null) => model === 'RANGE_PER_PIECE' ? `${money(min)}–${money(max)}/pc` : model === 'FIXED_PER_PIECE' ? `${money(piece)}/pc` : `${money(kg)}/kg`;
 
 export function RateHistoryDialog({ materialName, history, onPageChange, onClose }: { materialName: string; history: History | null; onPageChange: (page: number) => void; onClose: () => void }) {
-  return <DialogSurface label="Rate history" onClose={onClose} className="max-h-[90vh] w-full max-w-5xl overflow-y-auto bg-card">
+  return <DialogSurface label="Rate history" onClose={onClose} className="max-h-[90dvh] w-full max-w-5xl overflow-y-auto bg-card">
     <header className="border-b p-4"><h2 className="text-lg font-bold">{materialName} rate history</h2><p className="mt-1 text-xs text-muted-foreground">Published revisions, newest first.</p></header>
     {!history ? <div className="space-y-2 p-4"><Skeleton className="h-10" /><Skeleton className="h-10" /></div> : history.items.length ?
       <div className="overflow-x-auto"><table className="w-full text-sm"><thead className="bg-muted/60 text-left text-xs uppercase tracking-wide text-muted-foreground"><tr>{['Previous', 'Published rate', 'Effective from', 'Effective to', 'Published at', 'Actor', 'Reason'].map((label) => <th key={label} className="whitespace-nowrap px-3 py-2.5 font-semibold">{label}</th>)}</tr></thead><tbody>{history.items.map((item) => <tr key={item.id} className="border-t">

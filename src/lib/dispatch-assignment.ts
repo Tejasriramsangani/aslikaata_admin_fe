@@ -39,6 +39,7 @@ export interface ManualEmployeeOption {
   id: string; name: string; code: string; designation?: string; eligible: boolean;
   onDuty: boolean; reason?: string | null; profileStatus?: string; accountStatus?: string;
   assignmentStatus?: string; divisionId?: string | null;
+  dailyAssignedCount?: number; dailyCapacity?: number; availableCapacity?: number;
 }
 
 export interface ManualVehicleOption {

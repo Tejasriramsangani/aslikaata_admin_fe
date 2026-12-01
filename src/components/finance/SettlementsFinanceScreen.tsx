@@ -75,7 +75,7 @@ export const SettlementsFinanceScreen: React.FC = () => {
   const [dateFrom, setDateFrom] = useState(() => getPastDateStr(30));
   const [dateTo, setDateTo] = useState(() => getTodayStr());
   const [typeFilter, setTypeFilter] = useState<'ALL' | 'CASH' | 'UPI' | 'DONATE'>('ALL');
-  const [statusFilter, setStatusFilter] = useState<'ALL' | 'CONFIRMED' | 'PENDING_CONFIRMATION' | 'FAILED'>('ALL');
+  const [statusFilter, setStatusFilter] = useState<'ALL' | 'CONFIRMED' | 'PENDING_CONFIRMATION' | 'FAILED' | 'REVERSED'>('ALL');
   const { selectedDivisionId } = useAdminNav();
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -349,7 +349,7 @@ export const SettlementsFinanceScreen: React.FC = () => {
             {/* Status Filter */}
             <div className="flex items-center gap-1.5 text-xs">
               <span className="text-slate-400 font-medium mr-1">Status:</span>
-              {(['ALL', 'CONFIRMED', 'PENDING_CONFIRMATION', 'FAILED'] as const).map((s) => (
+              {(['ALL', 'CONFIRMED', 'PENDING_CONFIRMATION', 'FAILED', 'REVERSED'] as const).map((s) => (
                 <button
                   key={s}
                   type="button"
@@ -492,11 +492,11 @@ export const SettlementsFinanceScreen: React.FC = () => {
                       </span>
                     </td>
                     <td className="py-3 px-4">
-                      <StatusBadge status={item.payoutStatus || (item.type === 'CASH' ? 'CONFIRMED' : item.type === 'DONATE' ? 'NOT_APPLICABLE' : 'PENDING_CONFIRMATION')} className="text-[10px]" />
+                      <StatusBadge status={item.payoutStatus || 'UNKNOWN'} className="text-[10px]" />
                     </td>
                     <td className="py-3 px-4 font-mono text-[11px] text-slate-600">
                       {item.upiReference ? (
-                        <span className="font-semibold text-blue-700">{item.upiReference}</span>
+                        <span className="font-semibold text-blue-700">{item.payoutStatus === 'CONFIRMED' ? item.upiReference : `Entered reference (unverified): ${item.upiReference}`}</span>
                       ) : item.receiptNumber ? (
                         <span className="text-slate-600">{item.receiptNumber}</span>
                       ) : (

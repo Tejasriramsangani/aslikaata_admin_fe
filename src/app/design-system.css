@@ -211,7 +211,7 @@
   .ui-badge[data-tone=attention] { background: var(--yellow); color: var(--foreground); }
   .ui-skeleton { background: var(--border-subtle); border-radius: var(--radius-md); animation: skeleton-fade 1.6s ease-in-out infinite; }
   .ui-dialog-backdrop { animation: dialog-enter var(--transition-normal) ease-out; }
-  .ui-dialog-panel { max-height: 90dvh; overflow-y: auto; border-radius: var(--radius-md); animation: panel-enter var(--transition-panel) ease-out; }
+  .ui-dialog-panel { max-height: 90dvh; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; border-radius: var(--radius-md); animation: panel-enter var(--transition-panel) ease-out; }
   .data-value, .price, .weight, .important-value { font-family: 'JetBrains Mono', monospace; font-size: var(--type-important); font-weight: 700; line-height: 30px; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
   .pickup-id, .transaction-id { font-family: var(--font-body); font-weight: 500; font-variant-numeric: tabular-nums; letter-spacing: -.015em; }
   .type-display { color: var(--text-heading); font-family: var(--font-heading); font-size: var(--type-display); font-weight: 700; line-height: 40px; }

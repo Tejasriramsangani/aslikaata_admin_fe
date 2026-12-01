@@ -1,11 +1,24 @@
 "use client";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import type { ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
+import {
+  CalendarDays,
+  Clock3,
+  MapPin,
+  MessageSquareText,
+  PackageCheck,
+  Phone,
+  Truck,
+  UserRound,
+  Wrench,
+} from "lucide-react";
 import { adminApiClient } from "../../lib/api-client";
 import { useAdminAuth } from "../../context/AdminAuthContext";
 import { useAdminNav } from "../../context/AdminNavContext";
 import { DialogSurface, StatusBadge } from "../ui";
 import { PickupActivityTimelineModal } from "./PickupActivityTimelineModal";
+import { PickupEvidenceDetailsSection } from "./PickupEvidenceDetailsSection";
 import { DispatchPickupScreen } from "../dispatch/DispatchPickupScreen";
 import { mapSearchUrl, directionsUrl, hasPin } from "../../lib/maps";
 import {
@@ -42,12 +55,23 @@ type Row = {
   };
   categories?: Array<{ name?: string } | string>;
   categoryNames?: string[];
+  selectedScrapTypes?: string[];
+  selectedScrapTypeNames?: string[];
+  selectedScrapTypeSnapshots?: Array<{
+    id?: string;
+    code: string;
+    name: string;
+    imageUrl?: string | null;
+    fallbackEmoji?: string;
+    mappedProductIds?: string[];
+  }>;
   estimatedWeightSnapshot?: { displayLabel?: string; maxGrams?: number };
   assignment?: {
     employeeProfileId?: string;
     employeeName?: string;
     employeeCode?: string;
     employeePhone?: string;
+    employeePhotoUrl?: string | null;
     vehicleNumber?: string;
     vehicleType?: string;
     assignedAt?: string;
@@ -147,6 +171,16 @@ const fmt = (s?: string) =>
   s
     ? new Date(s).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })
     : "Not recorded";
+const scheduledDateLabel = (value?: string) => {
+  if (!value) return "Schedule pending";
+  const date = new Date(`${value}T00:00:00+05:30`);
+  return Number.isNaN(date.getTime())
+    ? "Schedule pending"
+    : date.toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", weekday: "short", day: "2-digit", month: "short", year: "numeric" });
+};
+const initials = (name?: string) => name?.trim().split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0].toUpperCase()).join("") || "?";
+const pendingOrRecorded = (value: string | null | undefined, pending: boolean) =>
+  value || (pending ? "Pending collection" : "Not recorded");
 const cash = (p?: number) =>
   p == null
     ? "Not recorded"
@@ -190,12 +224,72 @@ const mapTarget = (r: Row) => ({
   longitude: r.addressSnapshot?.location?.coordinates?.[0],
   latitude: r.addressSnapshot?.location?.coordinates?.[1],
 });
-const material = (r: Row) =>
-  (r.categoryNames?.length ? r.categoryNames : r.categories)
+const QUICK_SCRAP_TYPE_LABELS: Record<string, string> = {
+  paper_cardboard_plastic: "Paper / Cardboard / Plastic",
+  small_appliances: "Small Appliances",
+  iron: "Iron",
+  fridge_washing_microwave: "Fridge / Washing Machine / Microwave",
+  aluminium_copper_brass: "Aluminium / Copper / Brass",
+  bike_scooter_car: "Bike / Scooter / Car",
+  stainless_steel: "Stainless Steel",
+  clothes_glass: "Clothes / Glass",
+  ac: "AC",
+  laptop_cpu: "Laptop / CPU",
+  water_taps: "Water Taps",
+  inverter_battery: "Inverter Battery",
+  others: "Others",
+};
+
+const scrapTypeList = (
+  r: Row,
+): string[] => {
+  if (Array.isArray(r.selectedScrapTypeNames) && r.selectedScrapTypeNames.length > 0) {
+    return r.selectedScrapTypeNames.filter(Boolean);
+  }
+  if (Array.isArray(r.selectedScrapTypeSnapshots) && r.selectedScrapTypeSnapshots.length > 0) {
+    return r.selectedScrapTypeSnapshots.map((s) => s.name || QUICK_SCRAP_TYPE_LABELS[s.code] || "Saved selection (label unavailable)");
+  }
+  if (Array.isArray(r.selectedScrapTypes) && r.selectedScrapTypes.length > 0) {
+    return r.selectedScrapTypes.map((id) => QUICK_SCRAP_TYPE_LABELS[id] || "Saved selection (label unavailable)");
+  }
+  const legacy = (r.categoryNames?.length ? r.categoryNames : r.categories)
     ?.map((c) => (typeof c === "string" ? c : c.name))
-    .filter(Boolean)
-    .join(", ") || "Not recorded";
+    .filter((v): v is string => Boolean(v));
+  return legacy || [];
+};
+
+const scrapTypeChipData = (
+  r: Row,
+): Array<{ key: string; name: string; imageUrl?: string | null; fallbackEmoji?: string }> => {
+  if (Array.isArray(r.selectedScrapTypeSnapshots) && r.selectedScrapTypeSnapshots.length > 0) {
+    return r.selectedScrapTypeSnapshots.map((s) => ({
+      key: s.code,
+      name: s.name || QUICK_SCRAP_TYPE_LABELS[s.code] || "Saved selection (label unavailable)",
+      imageUrl: s.imageUrl,
+      fallbackEmoji: s.fallbackEmoji,
+    }));
+  }
+  return scrapTypeList(r).map((name) => ({ key: name, name }));
+};
+
+const material = (r: Row) => scrapTypeList(r).join("\n") || "Not recorded";
 const input = "rounded-md border border-slate-200 bg-white px-2.5 py-2 text-xs";
+
+function DetailField({ label, children, wide = false }: { label: string; children: ReactNode; wide?: boolean }) {
+  return <div className={wide ? "min-w-0 sm:col-span-2" : "min-w-0"}>
+    <dt className="text-xs font-medium text-slate-500">{label}</dt>
+    <dd className="mt-1 break-words text-sm font-medium text-slate-900">{children || "Not recorded"}</dd>
+  </div>;
+}
+
+function DetailSection({ title, icon, children, id }: { title: string; icon?: ReactNode; children: ReactNode; id?: string }) {
+  return <section id={id} className="rounded-xl border border-[#E3E7E4] bg-white p-4 sm:p-5">
+    <h3 className="flex items-center gap-2 text-base font-semibold text-slate-900">
+      {icon && <span className="text-[#1B5E3A]">{icon}</span>}{title}
+    </h3>
+    <div className="mt-4">{children}</div>
+  </section>;
+}
 
 export function PickupManagementScreen() {
   const params = useSearchParams();
@@ -244,6 +338,7 @@ export function PickupManagementScreen() {
     [loading, setLoading] = useState(false),
     [tick, setTick] = useState(0),
     [notice, setNotice] = useState("");
+  const [evidenceResult, setEvidenceResult] = useState<{ requestKey: string; items: Record<string, { customerPhotoCount: number; verifiedEmployeeLineCount: number; purchasedLineCount: number; evidenceStatus: string; applicabilityStatus: string }> }>({ requestKey: "", items: {} });
   const [selected, setSelected] = useState<Row | null>(null),
     [deepLinkOpened, setDeepLinkOpened] = useState(false),
     [locationLinkApplied, setLocationLinkApplied] = useState(false),
@@ -275,6 +370,53 @@ export function PickupManagementScreen() {
     [capabilityError, setCapabilityError] = useState(""),
     [busy, setBusy] = useState(false),
     [assignError, setAssignError] = useState("");
+  const [rescheduleTarget, setRescheduleTarget] = useState<Row | null>(null);
+  const [rescheduleDate, setRescheduleDate] = useState("");
+  const [rescheduleSlotId, setRescheduleSlotId] = useState("");
+  const [rescheduleReason, setRescheduleReason] = useState("");
+  const [rescheduleSlots, setRescheduleSlots] = useState<Array<{ id: string; displayLabel: string }>>([]);
+  const [rescheduleBusy, setRescheduleBusy] = useState(false);
+  const [rescheduleError, setRescheduleError] = useState("");
+  const [rescheduleSuccess, setRescheduleSuccess] = useState("");
+  const canReschedule = (status: string) => ["REQUESTED", "SCHEDULED", "ASSIGNED", "ON_THE_WAY"].includes(status);
+  const todayIstDate = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
+  async function openReschedule(r: Row) {
+    setRescheduleTarget(r);
+    setRescheduleDate(r.scheduledDate || todayIstDate());
+    setRescheduleSlotId(r.timeSlotId || "");
+    setRescheduleReason("");
+    setRescheduleError("");
+    const slotsRes = await adminApiClient.get<Array<{ id?: string; _id?: string; displayLabel?: string; label?: string }>>("/catalog/slots");
+    if (slotsRes.success && Array.isArray(slotsRes.data)) {
+      const normalized = slotsRes.data
+        .map((s) => ({ id: String(s.id || s._id || ""), displayLabel: s.displayLabel || s.label || String(s.id || s._id || "") }))
+        .filter((s) => s.id);
+      setRescheduleSlots(normalized);
+      if (!r.timeSlotId && normalized.length > 0) setRescheduleSlotId(normalized[0].id);
+    }
+  }
+  async function submitReschedule() {
+    if (!rescheduleTarget || !rescheduleDate || !rescheduleSlotId) return;
+    setRescheduleBusy(true);
+    setRescheduleError("");
+    const res = await adminApiClient.patch<Row>(`/admin/pickups/${encodeURIComponent(rescheduleTarget._id)}/reschedule`, {
+      scheduledDate: rescheduleDate,
+      timeSlotId: rescheduleSlotId,
+      reason: rescheduleReason.trim() || "Rescheduled by Admin",
+    });
+    setRescheduleBusy(false);
+    if (!res.success) {
+      setRescheduleError(res.error || "Unable to reschedule pickup.");
+      return;
+    }
+    const targetCode = rescheduleTarget.pickupCode;
+    setRescheduleTarget(null);
+    setRescheduleSuccess(`Pickup ${targetCode} rescheduled to ${rescheduleDate}.`);
+    setTick((n) => n + 1);
+    if (selected && selected._id === rescheduleTarget._id && res.data) {
+      setSelected({ ...selected, ...res.data });
+    }
+  }
   const [filterEmployees, setFilterEmployees] = useState<FilterEmployee[]>([]);
   const [filterCategories, setFilterCategories] = useState<FilterCategory[]>(
     [],
@@ -290,6 +432,26 @@ export function PickupManagementScreen() {
     (operationalLocations.some((division) => division.id === pickupLocationId) ||
       (pickupLocationId === "all" && divisions.some((division) => division.id === "all")));
   const visibleData = pickupLocationScopeReady ? data : null;
+  const visiblePickupIds = visibleData?.items.map((item) => item._id).join(",") || "";
+  const evidenceRequestKey = `${visiblePickupIds}:${tick}`;
+  const evidenceMap = evidenceResult.requestKey === evidenceRequestKey ? evidenceResult.items : {};
+  useEffect(() => {
+    let cancelled = false;
+    if (!visiblePickupIds) return;
+    void adminApiClient.get<{ items: Array<{ pickupId: string; customerPhotoCount: number; verifiedEmployeeLineCount: number; purchasedLineCount: number; evidenceStatus: string; applicabilityStatus: string }> }>(`/admin/pickups/evidence/batch?pickupIds=${encodeURIComponent(visiblePickupIds)}`).then((res) => {
+      if (cancelled) return;
+      if (!res.success || !res.data?.items) {
+        setEvidenceResult({ requestKey: evidenceRequestKey, items: {} });
+        return;
+      }
+      const next: Record<string, { customerPhotoCount: number; verifiedEmployeeLineCount: number; purchasedLineCount: number; evidenceStatus: string; applicabilityStatus: string }> = {};
+      for (const item of res.data.items) next[item.pickupId] = item;
+      setEvidenceResult({ requestKey: evidenceRequestKey, items: next });
+    }).catch(() => {
+      if (!cancelled) setEvidenceResult({ requestKey: evidenceRequestKey, items: {} });
+    });
+    return () => { cancelled = true; };
+  }, [visiblePickupIds, evidenceRequestKey]);
   const visibleLoading = loadingLocationOptions || (pickupLocationScopeReady && loading);
   const visibleError = pickupLocationScopeReady
     ? error
@@ -905,6 +1067,12 @@ export function PickupManagementScreen() {
           </div>
         </details>
       </section>
+      {rescheduleSuccess && (
+        <p role="status" className="rounded bg-emerald-50 p-3 text-sm text-emerald-800 flex items-center justify-between">
+          <span>{rescheduleSuccess}</span>
+          <button className="text-xs underline" onClick={() => setRescheduleSuccess("")}>Dismiss</button>
+        </p>
+      )}
       {visibleError && (
         <p role="alert" className="rounded bg-red-50 p-3 text-sm">
           {visibleError}{" "}
@@ -927,13 +1095,14 @@ export function PickupManagementScreen() {
               </div>
               <div className="grid grid-cols-2 gap-x-3 gap-y-2 text-xs">
                 <div><span className="block text-slate-500">Scheduled</span><span>{r.scheduledDate || "Date pending"} · {r.timeSlotSnapshot?.displayLabel || "Time pending"}</span></div>
-                <div><span className="block text-slate-500">Scrap / estimate</span><span>{material(r)} · {r.estimatedWeightSnapshot?.displayLabel || "Estimate unavailable"}</span></div>
+                <div><span className="block text-slate-500">Scrap / estimate</span><span className="whitespace-pre-line">{material(r)}</span><span className="mt-1 block text-slate-500">{r.estimatedWeightSnapshot?.displayLabel || "Estimate unavailable"}</span></div>
                 <div><span className="block text-slate-500">Employee / vehicle</span><span>{r.assignment?.employeeName || "Unassigned"} · {r.assignment?.vehicleNumber || "No vehicle"}</span></div>
                 <div><span className="block text-slate-500">Service Location</span><span>{r.locationName || "Not recorded"}</span></div>
               </div>
               <div className="flex gap-4 border-t pt-2 text-xs font-semibold">
                 <button className="text-emerald-900 underline" onClick={(e) => { e.stopPropagation(); void openDetails(r); }}>View details</button>
                 {canWrite && ["REQUESTED", "SCHEDULED"].includes(r.status) && !r.assignment?.employeeProfileId && <button className="text-emerald-900 underline" onClick={(e) => { e.stopPropagation(); void openAssignment(r); }}>Assign pickup</button>}
+                {canWrite && canReschedule(r.status) && <button className="text-amber-800 underline" onClick={(e) => { e.stopPropagation(); void openReschedule(r); }}>Reschedule Pickup</button>}
                 {r.assignment?.employeeProfileId && <button className="text-emerald-900 underline" onClick={(e) => { e.stopPropagation(); void openDetails(r); }}>View assignment</button>}
               </div>
             </article>
@@ -942,16 +1111,17 @@ export function PickupManagementScreen() {
         </div>
         <table className="hidden w-full table-fixed text-left text-xs md:table">
           <colgroup><col className="w-[21%]"/><col className="w-[17%]"/><col className="w-[19%]"/><col className="w-[19%]"/><col className="w-[12%]"/><col className="w-[12%]"/></colgroup>
-          <thead className="bg-slate-50"><tr>{["Pickup / customer", "Scheduled", "Scrap / estimate", "Employee / vehicle", "Status", "Actions"].map((h) => <th key={h} className="p-3 font-bold">{h}</th>)}</tr></thead>
+          <thead className="bg-slate-50"><tr>{["Pickup / customer", "Scheduled", "Scrap / estimate", "Employee / vehicle", "Status", "Evidence", "Actions"].map((h) => <th key={h} className="p-3 font-bold">{h}</th>)}</tr></thead>
           <tbody>
             {visibleData?.items.map((r) => (
               <tr key={r._id} className="cursor-pointer border-t align-top hover:bg-emerald-50/30" onClick={() => void openDetails(r)}>
                 <td className="p-3"><button className="font-bold text-emerald-900 underline" onClick={(e) => { e.stopPropagation(); void openDetails(r); }}>{r.pickupCode}</button><p className="mt-1 break-words font-semibold">{r.customerName}</p><p className="text-slate-500">{r.customerPhone || "Contact unavailable"}</p><p className="mt-1 text-[11px] text-slate-500">{r.locationName}</p></td>
                 <td className="p-3"><strong>{r.scheduledDate || "Date pending"}</strong><p className="mt-1 text-slate-600">{r.timeSlotSnapshot?.displayLabel || "Time pending"}</p><p className="mt-1 text-[11px] text-slate-500">Requested {fmt(r.timestamps?.requestedAt || r.createdAt)}</p></td>
-                <td className="p-3"><p className="break-words">{material(r)}</p><p className="mt-1 text-slate-500">{r.estimatedWeightSnapshot?.displayLabel || "Estimate unavailable"}</p></td>
+                <td className="p-3"><p className="break-words whitespace-pre-line">{material(r)}</p><p className="mt-1 text-slate-500">{r.estimatedWeightSnapshot?.displayLabel || "Estimate unavailable"}</p></td>
                 <td className="p-3"><p className="break-words">{r.assignment?.employeeName || "Unassigned"}</p><p className="mt-1 text-slate-500">{r.assignment?.vehicleNumber || "No vehicle assigned"}</p></td>
                 <td className="p-3"><StatusBadge status={r.status}>{statusLabel(r.status)}</StatusBadge><p className="mt-1 text-[11px] text-slate-500">{r.assignment?.employeeProfileId ? "Assigned" : "Unassigned"}</p></td>
-                <td className="p-3"><div className="flex flex-col items-start gap-2"><button className="font-semibold text-emerald-900 underline" onClick={(e) => { e.stopPropagation(); void openDetails(r); }}>View details</button>{canWrite && ["REQUESTED", "SCHEDULED"].includes(r.status) && !r.assignment?.employeeProfileId && <button className="font-semibold text-emerald-900 underline" onClick={(e) => { e.stopPropagation(); void openAssignment(r); }}>Assign pickup</button>}{r.assignment?.employeeProfileId && <button className="font-semibold text-emerald-900 underline" onClick={(e) => { e.stopPropagation(); void openDetails(r); }}>View assignment</button>}</div></td>
+                <td className="p-3 text-xs">{(() => { const ev = evidenceMap[r._id]; if (!ev) return <span className="text-slate-400">{evidenceResult.requestKey === evidenceRequestKey ? "Evidence unavailable" : "Loading evidence…"}</span>; return <div className="space-y-0.5"><p className="font-semibold text-slate-700">{ev.customerPhotoCount === 0 ? "No Photos" : `${ev.customerPhotoCount} Cust.`}</p><p className="text-[11px] text-slate-600">{ev.purchasedLineCount === 0 ? ev.applicabilityStatus : `${ev.verifiedEmployeeLineCount}/${ev.purchasedLineCount} Verified`}</p><span className="text-[10px] font-bold text-slate-500">{ev.evidenceStatus.replaceAll("_", " ")}</span></div>; })()}</td>
+                <td className="p-3"><div className="flex flex-col items-start gap-2"><button className="font-semibold text-emerald-900 underline" onClick={(e) => { e.stopPropagation(); void openDetails(r); }}>View details</button><button className="font-semibold text-emerald-900 underline" onClick={(e) => { e.stopPropagation(); void openDetails(r); }}>View Evidence</button>{canWrite && ["REQUESTED", "SCHEDULED"].includes(r.status) && !r.assignment?.employeeProfileId && <button className="font-semibold text-emerald-900 underline" onClick={(e) => { e.stopPropagation(); void openAssignment(r); }}>Assign pickup</button>}{canWrite && canReschedule(r.status) && <button className="font-semibold text-amber-800 underline" onClick={(e) => { e.stopPropagation(); void openReschedule(r); }}>Reschedule Pickup</button>}{r.assignment?.employeeProfileId && <button className="font-semibold text-emerald-900 underline" onClick={(e) => { e.stopPropagation(); void openDetails(r); }}>View assignment</button>}</div></td>
               </tr>
             ))}
             {!visibleLoading && !visibleData?.items.length && <tr><td colSpan={6} className="p-8 text-center text-slate-500">No pickups match these filters.</td></tr>}
@@ -1009,222 +1179,29 @@ export function PickupManagementScreen() {
           </section>
         )}
       {selected && (
-        <div
-          className="fixed inset-0 z-50 flex justify-end bg-black/40"
-          onMouseDown={(e) => {
-            if (e.target === e.currentTarget) setSelected(null);
-          }}
-        >
-          <DialogSurface
-            label="Pickup details"
-            onClose={() => setSelected(null)}
-            className="h-full w-full max-w-2xl overflow-y-auto bg-white shadow-lg"
-          >
-            <header className="sticky top-0 z-10 flex justify-between border-b bg-white p-4">
-              <div>
-                <p className="text-xs text-slate-500">Pickup details</p>
-                <h2 className="text-xl font-bold">{selected.pickupCode}</h2>
-              </div>
-              <button
-                aria-label="Close pickup details"
-                onClick={() => setSelected(null)}
-              >
-                ✕
-              </button>
+        <div className="fixed inset-0 z-50 flex justify-end bg-slate-950/45 backdrop-blur-[2px]" onMouseDown={(e) => { if (e.target === e.currentTarget) setSelected(null); }}>
+          <DialogSurface label="Pickup details" onClose={() => setSelected(null)} className="!m-0 !max-h-full !max-w-none !overflow-hidden flex h-full min-h-0 w-full flex-col rounded-none bg-[#F5F7F5] shadow-2xl sm:w-[min(100vw,760px)] sm:rounded-l-2xl" style={{ maxHeight: "100dvh" }}>
+            <header className="border-b border-slate-200 bg-white px-5 py-4 shadow-sm sm:px-7">
+              <div className="flex items-start justify-between gap-4"><div className="min-w-0"><p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Pickup details</p><h2 className="mt-1 truncate text-xl font-bold text-slate-950">{selected.pickupCode}</h2><div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-slate-600"><StatusBadge status={selected.status}>{statusLabel(selected.status)}</StatusBadge><span className="inline-flex items-center gap-1"><MapPin size={13} />{selected.locationName}</span></div></div><div className="flex shrink-0 items-center gap-2">{canWrite && canReschedule(selected.status) && <button className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900 hover:bg-amber-100" onClick={() => void openReschedule(selected)}>Reschedule</button>}<button className="grid size-9 place-items-center rounded-full text-xl text-slate-500 hover:bg-slate-100" aria-label="Close pickup details" onClick={() => setSelected(null)}>×</button></div></div>
             </header>
-            <div className="space-y-4 p-4 text-sm">
-              {drawerError && (
-                <p role="alert" className="text-red-700">
-                  {drawerError}
-                </p>
-              )}
-              {[
-                [
-                  "Overview",
-                  `Status: ${statusLabel(selected.status)} | Assignment: ${selected.assignment?.employeeProfileId ? "Assigned" : "Unassigned"} | Service Location: ${selected.locationName} | Pickup ID: ${selected.pickupCode} | Created ${fmt(selected.createdAt)} | Requested ${fmt(selected.timestamps?.requestedAt)} | Scheduled ${selected.scheduledDate} ${selected.timeSlotSnapshot?.displayLabel || ""} | Updated ${fmt(selected.updatedAt)}`,
-                ],
-                [
-                  "Customer",
-                  `${selected.customerName} | Customer ID: ${selected.customerId || "Not provided by API"} | Contact: ${selected.customerPhone || "Not recorded"} | Address: ${address(selected)} | Landmark: ${selected.addressSnapshot?.landmark || "Not recorded"} | Directions/notes: ${selected.preparation?.remarks || "Not recorded"} | Coordinates: ${hasPin(mapTarget(selected).latitude, mapTarget(selected).longitude) ? `${mapTarget(selected).latitude}, ${mapTarget(selected).longitude}` : "Not recorded"}`,
-                ],
-                [
-                  "Scrap",
-                  `${material(selected)} · Size: ${selected.pickupSize || "Not recorded"} · Estimated: ${selected.estimatedWeightSnapshot?.displayLabel || "Not recorded"} · Actual: ${selected.timestamps?.measuredAt && selected.totals?.netWeightGrams != null ? selected.totals.netWeightGrams / 1000 + " kg" : "Not recorded"} · Purchase: ${selected.timestamps?.measuredAt ? cash(selected.totals?.totalAmount) : "Not recorded"}`,
-                ],
-                [
-                  "Assignment",
-                  `Employee: ${selected.assignment?.employeeName || "Unassigned"} | Employee ID: ${selected.assignment?.employeeCode || selected.assignment?.employeeProfileId || "Not recorded"} | Contact: ${selected.assignment?.employeePhone || "Not recorded"} | Vehicle: ${selected.assignment?.vehicleType || ""} ${selected.assignment?.vehicleNumber || "Not recorded"} | Vehicle ID: not stored on the assignment snapshot | Assigned: ${fmt(selected.assignment?.assignedAt)} | Assignment notes: ${selected.assignment?.notes || "Not recorded"}`,
-                ],
-                [
-                  "Instructions",
-                  `${selected.preparation?.tools?.join(", ") || "No tools"} · ${selected.preparation?.remarks || "No remarks"}`,
-                ],
-              ].map(([h, v]) => (
-                <section key={h} className="rounded-lg border p-3">
-                  <h3 className="font-bold">{h}</h3>
-                  <p className="mt-1 text-slate-600">{v}</p>
-                </section>
-              ))}
-              {selected.items?.length ? (
-                <section className="rounded-lg border p-3">
-                  <h3 className="font-bold">Measured materials</h3>
-                  <ul className="mt-2 divide-y text-slate-600">
-                    {selected.items.map((item, index) => (
-                      <li
-                        key={`${item.productName}-${index}`}
-                        className="flex flex-wrap justify-between gap-2 py-2"
-                      >
-                        <span>
-                          {item.productName || "Material"} ·{" "}
-                          {item.unit === "PIECE" || item.pricingModel?.includes("PIECE")
-                            ? item.pieceCount == null ? "Piece count unavailable" : `${item.pieceCount} pcs`
-                            : `Gross ${item.grossWeightGrams == null ? "not recorded" : `${item.grossWeightGrams / 1000} kg`} · Wastage ${item.wastageGrams == null ? "not recorded" : `${item.wastageGrams / 1000} kg`} · Net ${item.netWeightGrams == null ? "not recorded" : `${item.netWeightGrams / 1000} kg`}`}{" "}
-                          ·{" "}
-                          {item.appliedUnitRatePaise != null
-                            ? `${cash(item.appliedUnitRatePaise)}/${item.unit === "PIECE" || item.pricingModel?.includes("PIECE") ? "piece" : "kg"}`
-                            : item.ratePerKgSnapshot == null
-                              ? "Rate unavailable"
-                              : `${cash(item.ratePerKgSnapshot)}/kg`}
-                        </span>
-                        <strong>{cash(item.amount)}</strong>
-                      </li>
-                    ))}
-                  </ul>
-                </section>
-              ) : null}
-              <section className="rounded-lg border p-3">
-                <h3 className="font-bold">Lifecycle timeline</h3>
-                {events.length ? (
-                  <ol className="mt-2 border-l pl-4">
-                    {events.map((e) => (
-                      <li key={e._id} className="mb-2">
-                        <b>{e.displayTitle || statusLabel(e.toStatus) || words(e.eventType)}</b> ·{" "}
-                        {fmt(e.occurredAt)}
-                        <p className="text-xs text-slate-500">
-                          {e.actor?.name || e.actor?.role || e.actorRole || ""}{" "}
-                          {e.displayDescription || e.payload?.reason || e.payload?.notes || ""}
-                        </p>
-                      </li>
-                    ))}
-                  </ol>
-                ) : (
-                  <p className="text-slate-500">No recorded events.</p>
-                )}
-              </section>
-              <section className="rounded-lg border p-3">
-                <h3 className="font-bold">Payment and settlement</h3>
-                <p>
-                  {settlement
-                    ? `Settlement ${words(String(settlement.status))} | Payment ${words(String(settlement.payoutStatus || "Not recorded"))} | ${words(String(settlement.type))} | ${cash(Number(settlement.amount))} | Settlement: ${String(settlement._id || "Not recorded")} | Receipt: ${String(settlement.receiptNumber || "Not recorded")} | ${fmt(String(settlement.settledAt || ""))}`
-                    : "No authorized settlement record available."}
-                </p>
-                <p className="mt-1 text-xs text-slate-600">
-                  Invoice: {invoice?.invoiceNumber || "Not recorded"}
-                  {invoice?.totalAmount != null ? ` · ${cash(invoice.totalAmount)}` : ""}
-                  {invoice?.issuedAt ? ` · Issued ${fmt(invoice.issuedAt)}` : ""}
-                </p>
-                <p className="mt-1 text-xs text-slate-500">Requested method: {words(selected.settlementPreference)}. Payment status is shown only when an authorized persisted settlement record is available.</p>
-              </section>
-              <section className="rounded-lg border p-3">
-                <h3 className="font-bold">Completion</h3>
-                <p className="mt-1 text-slate-600">Verification: {selected.timestamps?.otpVerifiedAt ? "Verified" : "Not recorded"} · Verified at: {fmt(selected.timestamps?.otpVerifiedAt)} · Completed at: {fmt(selected.timestamps?.completedAt)}. Verification codes are never displayed here.</p>
-              </section>
-              {selected.closure?.reason && (
-                <p>
-                  Closure: {selected.closure.reason} ·{" "}
-                  {selected.closure.notes || ""}
-                </p>
-              )}
-              <div className="flex flex-wrap gap-2">
-                {canWrite &&
-                  ["REQUESTED", "SCHEDULED"].includes(selected.status) &&
-                  !selected.assignment?.employeeProfileId && (
-                    <button
-                      className={input}
-                      onClick={() => void openAssignment(selected)}
-                    >
-                      Assign Pickup
-                    </button>
-                  )}
-                <button
-                  className={input}
-                  onClick={() => setTimeline(selected._id)}
-                >
-                  Full timeline
-                </button>
-                <a
-                  className={input}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  href={mapSearchUrl(mapTarget(selected))}
-                >
-                  Locate on map
-                </a>
-                <a
-                  className={input}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  href={directionsUrl(mapTarget(selected))}
-                >
-                  Directions
-                </a>
-                {canWrite &&
-                  [
-                    "REQUESTED",
-                    "SCHEDULED",
-                    "ASSIGNED",
-                    "ON_THE_WAY",
-                    "ARRIVED",
-                  ].includes(selected.status) && (
-                    <button
-                      className={input}
-                      onClick={() => setCancelReason("Customer request")}
-                    >
-                      Cancel Pickup
-                    </button>
-                  )}
-              </div>
-              {cancelReason && (
-                <section className="rounded border p-3">
-                  <select
-                    aria-label="Cancellation reason"
-                    className={input}
-                    value={cancelReason}
-                    onChange={(e) => setCancelReason(e.target.value)}
-                  >
-                    {[
-                      "Customer request",
-                      "Duplicate request",
-                      "Address inaccessible",
-                      "Outside service area",
-                      "Unable to fulfill",
-                      "Other",
-                    ].map((x) => (
-                      <option key={x}>{x}</option>
-                    ))}
-                  </select>
-                  <textarea
-                    aria-label="Cancellation remarks"
-                    className={input + " mt-2 block w-full"}
-                    maxLength={300}
-                    placeholder="Remarks"
-                    value={cancelRemarks}
-                    onChange={(e) => setCancelRemarks(e.target.value)}
-                  />
-                  <button
-                    disabled={busy}
-                    className="mt-2 rounded bg-red-700 px-3 py-2 text-white"
-                    onClick={() => void cancel()}
-                  >
-                    Confirm cancellation
-                  </button>
-                </section>
-              )}
+            <div className="flex flex-wrap gap-2 border-b border-slate-200 bg-white px-5 py-3 sm:px-7">{canWrite && ["REQUESTED", "SCHEDULED"].includes(selected.status) && !selected.assignment?.employeeProfileId && <button className="rounded-lg bg-[#1B5E3A] px-3 py-2 text-xs font-semibold text-white hover:bg-[#164d30]" onClick={() => void openAssignment(selected)}>Assign pickup</button>}<button className={input} onClick={() => setTimeline(selected._id)}>Full timeline</button>{hasPin(mapTarget(selected).latitude, mapTarget(selected).longitude) && <><a className={input} target="_blank" rel="noopener noreferrer" href={mapSearchUrl(mapTarget(selected))}>Locate on map</a><a className={input} target="_blank" rel="noopener noreferrer" href={directionsUrl(mapTarget(selected))}>Directions</a></>}</div>
+            <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4 pb-8 sm:p-6 sm:pb-10">
+              {drawerError && <p role="alert" className="text-red-700">{drawerError}</p>}
+              <DetailSection title="Schedule" icon={<CalendarDays size={18} />}><div className="grid gap-4 sm:grid-cols-[1fr_1.3fr]"><div className="rounded-xl bg-[#EAF2ED] p-4"><p className="text-xs font-medium text-slate-600">Scheduled date</p><p className="mt-1 text-lg font-bold text-[#174E32]">{scheduledDateLabel(selected.scheduledDate)}</p><p className="mt-1 flex items-center gap-1 text-sm text-slate-700"><Clock3 size={14} />{selected.timeSlotSnapshot?.displayLabel || "Time not recorded"}</p></div><dl className="grid grid-cols-2 gap-4"><DetailField label="Requested">{fmt(selected.timestamps?.requestedAt)}</DetailField><DetailField label="Created">{fmt(selected.createdAt)}</DetailField><DetailField label="Last updated">{fmt(selected.updatedAt)}</DetailField><DetailField label="Service location">{selected.locationName}</DetailField></dl></div></DetailSection>
+              <DetailSection title="Customer" icon={<UserRound size={18} />}><div className="flex items-start gap-3"><div className="grid size-11 shrink-0 place-items-center rounded-full bg-[#EAF2ED] font-bold text-[#1B5E3A]">{initials(selected.customerName)}</div><div className="min-w-0 flex-1"><p className="font-semibold text-slate-950">{selected.customerName}</p><p className="mt-0.5 text-xs text-slate-500">Customer ID: {selected.customerId || "Not recorded"}</p><dl className="mt-3 grid gap-3 sm:grid-cols-2"><DetailField label="Phone">{selected.customerPhone ? <a className="inline-flex items-center gap-1 text-[#1B5E3A] hover:underline" href={`tel:${selected.customerPhone}`}><Phone size={13} />{selected.customerPhone}</a> : "Not recorded"}</DetailField><DetailField label="Address" wide>{address(selected)}</DetailField><DetailField label="Landmark">{selected.addressSnapshot?.landmark || "Not recorded"}</DetailField><DetailField label="Map pin">{hasPin(mapTarget(selected).latitude, mapTarget(selected).longitude) ? "Available" : "Not recorded"}</DetailField></dl></div></div></DetailSection>
+              <DetailSection title="Scrap selection" icon={<PackageCheck size={18} />}><div className="grid grid-cols-2 gap-3"><div className="rounded-lg bg-slate-50 p-3"><p className="text-xs text-slate-500">Pickup size</p><p className="mt-1 font-semibold">{selected.pickupSize || "Not recorded"}</p></div><div className="rounded-lg bg-slate-50 p-3"><p className="text-xs text-slate-500">Estimated weight</p><p className="mt-1 font-semibold">{selected.estimatedWeightSnapshot?.displayLabel || "Not recorded"}</p></div></div><div className="mt-4"><p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Customer-selected scrap types</p><div className="mt-2 flex flex-wrap gap-2">{scrapTypeChipData(selected).length ? scrapTypeChipData(selected).map((chip) => <span key={chip.key} className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-900">{chip.imageUrl ? <img src={chip.imageUrl} alt="" className="size-4 object-contain" /> : chip.fallbackEmoji || null}{chip.name}</span>) : <span className="text-sm text-slate-500">Not recorded</span>}</div></div></DetailSection>
+              <DetailSection title="Assignment" icon={<Truck size={18} />}>{selected.assignment?.employeeProfileId ? <><div className="flex items-center gap-3"><div className="grid size-12 place-items-center overflow-hidden rounded-full bg-slate-100 font-bold text-slate-600">{selected.assignment.employeePhotoUrl ? <img src={selected.assignment.employeePhotoUrl} alt="" className="size-full object-cover" /> : initials(selected.assignment.employeeName)}</div><div><p className="font-semibold">{selected.assignment.employeeName || "Assigned employee"}</p><p className="text-xs text-slate-500">{selected.assignment.employeeCode || "Employee ID not recorded"}</p></div></div><dl className="mt-4 grid grid-cols-2 gap-4"><DetailField label="Employee contact">{selected.assignment.employeePhone || "Not recorded"}</DetailField><DetailField label="Vehicle">{[selected.assignment.vehicleType, selected.assignment.vehicleNumber].filter(Boolean).join(" · ") || "Not recorded"}</DetailField><DetailField label="Assigned at">{fmt(selected.assignment.assignedAt)}</DetailField><DetailField label="Assignment notes">{selected.assignment.notes || "Not recorded"}</DetailField></dl></> : <div className="rounded-lg bg-slate-50 p-4"><p className="font-medium">No employee assigned</p><p className="mt-1 text-sm text-slate-500">Assignment details will appear here after dispatch.</p></div>}</DetailSection>
+              <DetailSection title="Pickup requirements" icon={<Wrench size={18} />}><dl className="grid gap-4 sm:grid-cols-2"><DetailField label="Tools requested">{selected.preparation?.tools?.length ? selected.preparation.tools.join(", ") : "None specified"}</DetailField><DetailField label="Customer notes" wide>{selected.preparation?.remarks || "None specified"}</DetailField></dl></DetailSection>
+              {selected.items?.length ? <DetailSection title="Collected products" icon={<PackageCheck size={18} />}><ul className="divide-y">{selected.items.map((item, index) => <li key={`${item.productName}-${index}`} className="flex flex-wrap justify-between gap-3 py-3 first:pt-0 last:pb-0"><div><p className="font-semibold">{item.productName || "Material"}</p><p className="mt-1 text-xs text-slate-500">{item.unit === "PIECE" || item.pricingModel?.includes("PIECE") ? (item.pieceCount == null ? "Piece count unavailable" : `${item.pieceCount} pcs`) : `Gross ${item.grossWeightGrams == null ? "not recorded" : `${item.grossWeightGrams / 1000} kg`} · Wastage ${item.wastageGrams == null ? "not recorded" : `${item.wastageGrams / 1000} kg`} · Net ${item.netWeightGrams == null ? "not recorded" : `${item.netWeightGrams / 1000} kg`}`} · {item.appliedUnitRatePaise != null ? `${cash(item.appliedUnitRatePaise)}/${item.unit === "PIECE" || item.pricingModel?.includes("PIECE") ? "piece" : "kg"}` : item.ratePerKgSnapshot == null ? "Rate unavailable" : `${cash(item.ratePerKgSnapshot)}/kg`}</p></div><div className="text-right"><p className="text-xs text-slate-500">Line amount</p><p className="font-semibold">{cash(item.amount)}</p></div></li>)}</ul><dl className="mt-4 grid grid-cols-2 gap-4 border-t pt-4"><DetailField label="Actual weight">{selected.timestamps?.measuredAt && selected.totals?.netWeightGrams != null ? `${selected.totals.netWeightGrams / 1000} kg` : "Not recorded"}</DetailField><DetailField label="Purchase amount">{selected.timestamps?.measuredAt ? cash(selected.totals?.totalAmount) : "Not recorded"}</DetailField></dl></DetailSection> : <DetailSection title="Collection" icon={<PackageCheck size={18} />}><dl className="grid grid-cols-2 gap-4"><DetailField label="Actual weight">{selected.timestamps?.measuredAt && selected.totals?.netWeightGrams != null ? `${selected.totals.netWeightGrams / 1000} kg` : pendingOrRecorded(undefined, !["COMPLETED", "CANCELLED", "FAILED"].includes(selected.status))}</DetailField><DetailField label="Purchase amount">{selected.timestamps?.measuredAt ? cash(selected.totals?.totalAmount) : "Not recorded"}</DetailField></dl></DetailSection>}
+              <PickupEvidenceDetailsSection key={selected._id} pickupId={selected._id} />
+              <DetailSection title="Payment and settlement"><p>{settlement ? `Settlement ${words(String(settlement.status))} · Payment ${words(String(settlement.payoutStatus || "Not recorded"))} · ${words(String(settlement.type))} · ${cash(Number(settlement.amount))} · Receipt: ${String(settlement.receiptNumber || "Not recorded")}` : "No authorized settlement record available."}</p><p className="mt-2 text-xs text-slate-500">Invoice: {invoice?.invoiceNumber || "Not recorded"}{invoice?.totalAmount != null ? ` · ${cash(invoice.totalAmount)}` : ""}{invoice?.issuedAt ? ` · Issued ${fmt(invoice.issuedAt)}` : ""}</p><p className="mt-1 text-xs text-slate-500">Requested method: {words(selected.settlementPreference)}. Payment status appears when a persisted settlement record is available.</p></DetailSection>
+              <DetailSection title="Activity" icon={<MessageSquareText size={18} />}>{events.length ? <ol className="space-y-4 border-l border-slate-200 pl-4">{events.map((e) => <li key={e._id} className="relative"><span className="absolute -left-[21px] top-1 size-2.5 rounded-full bg-[#1B5E3A] ring-4 ring-white" /><p className="font-semibold">{e.displayTitle || statusLabel(e.toStatus) || words(e.eventType)}</p><p className="text-xs text-slate-500">{fmt(e.occurredAt)}{e.actor?.name || e.actor?.role || e.actorRole ? ` · ${e.actor?.name || e.actor?.role || e.actorRole}` : ""}</p>{(e.displayDescription || e.payload?.reason || e.payload?.notes) && <p className="mt-1 text-sm text-slate-600">{e.displayDescription || e.payload?.reason || e.payload?.notes}</p>}</li>)}</ol> : <p className="text-sm text-slate-500">No recorded activity.</p>}<div className="mt-4 border-t pt-3 text-xs text-slate-500">Completion verification: {selected.timestamps?.otpVerifiedAt ? `Verified · ${fmt(selected.timestamps.otpVerifiedAt)}` : "Not recorded"} · Completed: {fmt(selected.timestamps?.completedAt)}</div></DetailSection>
+              {selected.closure?.reason && <DetailSection title="Closure"><p className="font-medium">{selected.closure.reason}</p>{selected.closure.notes && <p className="mt-1 text-sm text-slate-600">{selected.closure.notes}</p>}</DetailSection>}
+              {canWrite && ["REQUESTED", "SCHEDULED", "ASSIGNED", "ON_THE_WAY", "ARRIVED"].includes(selected.status) && <DetailSection title="Pickup actions"><button className="rounded-lg border border-red-200 px-3 py-2 text-xs font-semibold text-red-700 hover:bg-red-50" onClick={() => setCancelReason("Customer request")}>Cancel pickup</button>{cancelReason && <div className="mt-3"><select aria-label="Cancellation reason" className={input} value={cancelReason} onChange={(e) => setCancelReason(e.target.value)}>{["Customer request", "Duplicate request", "Address inaccessible", "Outside service area", "Unable to fulfill", "Other"].map((x) => <option key={x}>{x}</option>)}</select><textarea aria-label="Cancellation remarks" className={input + " mt-2 block w-full"} maxLength={300} placeholder="Remarks" value={cancelRemarks} onChange={(e) => setCancelRemarks(e.target.value)} /><button disabled={busy} className="mt-2 rounded bg-red-700 px-3 py-2 text-white" onClick={() => void cancel()}>Confirm cancellation</button></div>}</DetailSection>}
             </div>
           </DialogSurface>
         </div>
-      )}
-      {assignOpen && (
+      )}      {assignOpen && (
         <div className="fixed inset-0 z-[60] grid place-items-center bg-black/50 p-3">
           <DialogSurface
             label="Assign Pickup"
@@ -1237,7 +1214,7 @@ export function PickupManagementScreen() {
                 onClick={() => setAssignOpen(false)}
                 aria-label="Close assignment"
               >
-                ✕
+                ?
               </button>
             </header>
             <div className="mt-4 space-y-3 text-sm">
@@ -1307,7 +1284,7 @@ export function PickupManagementScreen() {
                 </p>
               )}
               <label className="block">
-                Employee · all Service Locations
+                Employee · Vijayawada, Andhra Pradesh
                 <input aria-label="Search eligible employees" className={input + " mt-1 w-full"} placeholder="Search by name or employee ID" value={employeeSearch} onChange={(e) => setEmployeeSearch(e.target.value)} />
                 <select
                   aria-label="Assignment employee"
@@ -1323,11 +1300,33 @@ export function PickupManagementScreen() {
                     )
                     .map((s) => (
                       <option key={s.id} value={s.id} disabled={!s.eligible}>
-                        {s.name} | {s.code} | {s.designation || "Collection Executive"} | {s.onDuty ? "ON DUTY" : "OFF DUTY"}{s.reason ? ` — ${s.reason}` : ""}
+                        {s.name} | {s.code} | {s.designation || "Collection Executive"} | {s.onDuty ? "ON DUTY" : "OFF DUTY"} | {s.dailyAssignedCount ?? 0}/{s.dailyCapacity ?? 100}{s.reason ? ` — ${s.reason}` : ""}
                       </option>
                     ))}
                 </select>
               </label>
+              {(() => {
+                const chosenEmployee = staff.find((s) => s.id === staffId);
+                if (!chosenEmployee) return null;
+                return (
+                <div className="rounded-lg border border-slate-200 bg-slate-50 p-2.5 text-xs">
+                  <div className="flex items-center justify-between font-medium text-slate-700">
+                    <span>Assigned Pickups: {chosenEmployee.dailyAssignedCount ?? 0}/{chosenEmployee.dailyCapacity ?? 100}</span>
+                    <span className={(chosenEmployee.availableCapacity ?? 100) <= 0 ? "font-bold text-red-700" : "text-emerald-800"}>
+                      {(chosenEmployee.availableCapacity ?? 100) <= 0
+                        ? `Daily Capacity Reached: ${chosenEmployee.dailyAssignedCount ?? 100}/${chosenEmployee.dailyCapacity ?? 100}`
+                        : `Available Capacity: ${chosenEmployee.availableCapacity ?? 100}`}
+                    </span>
+                  </div>
+                  <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-200">
+                    <div
+                      className={`h-full rounded-full ${(chosenEmployee.availableCapacity ?? 100) <= 0 ? "bg-red-600" : "bg-emerald-600"}`}
+                      style={{ width: `${Math.min(100, Math.round(((chosenEmployee.dailyAssignedCount ?? 0) / (chosenEmployee.dailyCapacity ?? 100)) * 100))}%` }}
+                    />
+                  </div>
+                </div>
+                );
+              })()}
               {!manualOptionsLoading && !manualOptionsError && staff.length === 0 && (
                 <p className="text-xs text-amber-800">No employee profiles are available. <a className="font-semibold underline" href="/workforce">Open Employee Management</a>.</p>
               )}
@@ -1384,6 +1383,99 @@ export function PickupManagementScreen() {
           pickupId={timeline}
           onClose={() => setTimeline("")}
         />
+      )}
+      {rescheduleTarget && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !rescheduleBusy) setRescheduleTarget(null);
+          }}
+        >
+          <DialogSurface
+            label="Reschedule Pickup"
+            onClose={() => !rescheduleBusy && setRescheduleTarget(null)}
+            className="w-full max-w-lg rounded-2xl bg-white p-5 shadow-2xl"
+          >
+            <header className="mb-4 flex items-center justify-between border-b pb-3">
+              <div>
+                <h2 className="text-lg font-bold text-slate-900">Reschedule Pickup</h2>
+                <p className="text-xs text-slate-500">
+                  {rescheduleTarget.pickupCode} · {rescheduleTarget.customerName}
+                </p>
+              </div>
+              <button
+                aria-label="Close reschedule modal"
+                disabled={rescheduleBusy}
+                onClick={() => setRescheduleTarget(null)}
+              >
+                ?
+              </button>
+            </header>
+            <div className="space-y-3 text-sm">
+              <div className="rounded-lg bg-slate-50 p-3 text-xs text-slate-700">
+                <p><strong>Current Schedule:</strong> {rescheduleTarget.scheduledDate || "Not set"} · {rescheduleTarget.timeSlotSnapshot?.displayLabel || "Not set"}</p>
+                <p className="mt-1"><strong>Assigned Employee:</strong> {rescheduleTarget.assignment?.employeeName || "Unassigned"}</p>
+              </div>
+              <label className="block">
+                <span className="font-medium text-slate-700">New Pickup Date</span>
+                <input
+                  type="date"
+                  min={todayIstDate()}
+                  className={input + " mt-1 w-full"}
+                  value={rescheduleDate}
+                  onChange={(e) => setRescheduleDate(e.target.value)}
+                />
+              </label>
+              <label className="block">
+                <span className="font-medium text-slate-700">Available Time Slot</span>
+                <select
+                  className={input + " mt-1 w-full"}
+                  value={rescheduleSlotId}
+                  onChange={(e) => setRescheduleSlotId(e.target.value)}
+                >
+                  <option value="">Select time slot</option>
+                  {rescheduleSlots.map((slot) => (
+                    <option key={slot.id} value={slot.id}>
+                      {slot.displayLabel}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="block">
+                <span className="font-medium text-slate-700">Rescheduling Reason</span>
+                <textarea
+                  rows={2}
+                  maxLength={300}
+                  className={input + " mt-1 w-full"}
+                  placeholder="Reason for rescheduling (e.g. Customer requested later slot)"
+                  value={rescheduleReason}
+                  onChange={(e) => setRescheduleReason(e.target.value)}
+                />
+              </label>
+              {rescheduleError && (
+                <p role="alert" className="rounded bg-red-50 p-2.5 text-xs text-red-700">
+                  {rescheduleError}
+                </p>
+              )}
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  className={input}
+                  disabled={rescheduleBusy}
+                  onClick={() => setRescheduleTarget(null)}
+                >
+                  Cancel
+                </button>
+                <button
+                  disabled={rescheduleBusy || !rescheduleDate || !rescheduleSlotId}
+                  className="rounded-lg bg-[#1B5E3A] px-4 py-2 font-bold text-white disabled:bg-slate-300"
+                  onClick={() => void submitReschedule()}
+                >
+                  {rescheduleBusy ? "Rescheduling…" : "Confirm Reschedule"}
+                </button>
+              </div>
+            </div>
+          </DialogSurface>
+        </div>
       )}
     </div>
   );

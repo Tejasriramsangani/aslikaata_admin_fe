@@ -45,6 +45,8 @@ export function EmployeeLocationControls() {
     if (p.success && l.success) {
       setPeople(p.data);
       setPlaces(l.data.items);
+      const vijayawada = l.data.items.find((x) => /vijayawada/i.test(x.name)) || l.data.items[0];
+      if (vijayawada) setLocation(vijayawada._id);
     } else
       setError(p.error || l.error || "Could not load employee allocations.");
     setBusy(false);
@@ -152,23 +154,12 @@ export function EmployeeLocationControls() {
                   />
                 </label>
               )}
-              <label className="block">
-                Primary Service Location
-                <select
-                  required
-                  className="mt-1 w-full rounded border p-2"
-                  aria-label="Primary Service Location"
-                  value={location}
-                  onChange={(e) => setLocation(e.target.value)}
-                >
-                  <option value="">Select Service Location</option>
-                  {places.map((p) => (
-                    <option key={p._id} value={p._id}>
-                      {p.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <div className="block">
+                <span className="text-sm font-medium text-slate-700">Operational Location</span>
+                <div className="mt-1 rounded border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-900">
+                  Vijayawada, Andhra Pradesh
+                </div>
+              </div>
               <p className="text-xs text-slate-500">
                 Historical pickup ownership remains unchanged. New employees
                 follow the existing onboarding and approval process.
