@@ -19,13 +19,17 @@ import { useAdminAuth } from '../../context/AdminAuthContext';
 
 export default function AdminLoginPage() {
   const router = useRouter();
-  const { login, isAuthenticated, isLoading } = useAdminAuth();
+  const { login, isAuthenticated, isLoading, sessionExpiredMessage } = useAdminAuth();
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (sessionExpiredMessage) setErrorMsg(sessionExpiredMessage);
+  }, [sessionExpiredMessage]);
 
   // If already authenticated, redirect to command center
   useEffect(() => {

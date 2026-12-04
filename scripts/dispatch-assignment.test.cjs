@@ -7,7 +7,7 @@ for(const [name,change,pattern] of [
  ['missing pickup',{pickup:null},/Select a pickup/],
  ['missing employee',{employeeId:null},/Select an available employee/],
  ['missing vehicle',{vehicleSelected:false},/Select a vehicle/],
- ['unavailable employee',{employeeEligible:false},/offline, off duty, or.*daily/],
+ ['unavailable employee',{employeeEligible:false},/not eligible, off duty, or already assigned in this time slot/],
  ['capacity exceeded',{slot:{isAvailable:false,reasons:['EMPLOYEE_DAY_CAPACITY_EXCEEDED']}},/employee day capacity exceeded/],
  ['permission disabled',{capability:'restricted'},/backend safety policy/],
  ['permission failed',{capability:'error',capabilityError:'HTTP 503'},/HTTP 503/],

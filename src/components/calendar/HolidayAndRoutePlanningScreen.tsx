@@ -2,6 +2,7 @@
 
 import { Button, StatusBadge, DialogSurface } from '../ui';
 import React, { useState, useMemo } from 'react';
+import Link from 'next/link';
 import {
   Calendar as CalendarIcon,
   Clock,
@@ -46,6 +47,9 @@ export interface AdminWeightRange {
   maxKg: number;
   displayOrder: number;
   isActive: boolean;
+  isArchived?: boolean;
+  isOpenEnded?: boolean;
+  revision: number;
 }
 
 export type HolidayScope = 'ALL' | 'DIVISIONS' | 'VEHICLES';
@@ -335,6 +339,7 @@ export const HolidayAndRoutePlanningScreen: React.FC = () => {
               maxKg: Number(w.maxGrams || 0) / 1000,
               displayOrder: Number(w.displayOrder || 0),
               isActive: w.isActive !== false,
+              revision: Number(w.revision) || 1,
             })),
           );
         }
@@ -490,9 +495,12 @@ export const HolidayAndRoutePlanningScreen: React.FC = () => {
             name: w.name || '',
             displayLabel: w.displayLabel || w.name || '',
             minKg: Number(w.minGrams || 0) / 1000,
-            maxKg: Number(w.maxGrams || 0) / 1000,
+            maxKg: w.maxGrams === Number.MAX_SAFE_INTEGER ? 0 : Number(w.maxGrams || 0) / 1000,
             displayOrder: Number(w.displayOrder || 0),
-            isActive: w.isActive !== false,
+            isActive: w.isActive === true,
+            isArchived: w.isArchived === true,
+            isOpenEnded: w.isOpenEnded === true || w.maxGrams === Number.MAX_SAFE_INTEGER,
+            revision: Number(w.revision) || 1,
           })),
         );
       } else {
@@ -528,6 +536,8 @@ export const HolidayAndRoutePlanningScreen: React.FC = () => {
         minGrams: Math.round(editWeightForm.minKg * 1000),
         maxGrams: Math.round(editWeightForm.maxKg * 1000),
         displayOrder: editWeightForm.displayOrder,
+        isOpenEnded: false,
+        expectedRevision: weightRanges.find((range) => range.id === editingWeightId)?.revision,
       });
       if (res.success) {
         setEditingWeightId(null);
@@ -557,6 +567,7 @@ export const HolidayAndRoutePlanningScreen: React.FC = () => {
         displayLabel: newWeightForm.displayLabel.trim(),
         minGrams: Math.round(newWeightForm.minKg * 1000),
         maxGrams: Math.round(newWeightForm.maxKg * 1000),
+        isOpenEnded: false,
         displayOrder: newWeightForm.displayOrder || weightRanges.length + 1,
       });
       if (res.success) {
@@ -568,7 +579,7 @@ export const HolidayAndRoutePlanningScreen: React.FC = () => {
           displayOrder: weightRanges.length + 2,
         });
         await loadWeightRanges();
-        showToast('Weight range added. Customer app will show it on next refresh.');
+        showToast('Weight range added. Connected customer booking screens will update automatically.');
       } else {
         showToast(res.error || 'Failed to create weight range.');
       }
@@ -580,6 +591,7 @@ export const HolidayAndRoutePlanningScreen: React.FC = () => {
   const handleToggleWeightActive = async (range: AdminWeightRange) => {
     const res = await adminApiClient.patch(`/admin/catalog/weight-ranges/${range.id}`, {
       isActive: !range.isActive,
+      expectedRevision: range.revision,
     });
     if (res.success) {
       await loadWeightRanges();
@@ -590,10 +602,14 @@ export const HolidayAndRoutePlanningScreen: React.FC = () => {
   };
 
   const handleDeleteWeightRange = async (range: AdminWeightRange) => {
-    const res = await adminApiClient.delete(`/admin/catalog/weight-ranges/${range.id}`);
+    if (!window.confirm(`Archive “${range.displayLabel}”? Existing pickup snapshots will be preserved.`)) return;
+    const res = await adminApiClient.patch(`/admin/catalog/weight-ranges/${range.id}`, {
+      isArchived: true,
+      expectedRevision: range.revision,
+    });
     if (res.success) {
       await loadWeightRanges();
-      showToast('Weight range deactivated (soft delete).');
+      showToast('Weight range archived. Existing pickup snapshots remain unchanged.');
     } else {
       showToast(res.error || 'Failed to delete weight range.');
     }
@@ -1220,7 +1236,7 @@ export const HolidayAndRoutePlanningScreen: React.FC = () => {
                 </div>
                 <p className="text-xs text-slate-500 mt-1">
                   These options appear on Customer App → Request Pickup → Step 2 (estimated weight).
-                  Edit labels and kg bounds here; changes apply after customers refresh the app.
+                  Saved changes sync to connected customer booking screens. <Link className="font-semibold text-emerald-700 underline" href="/weight-ranges">Open full weight range management</Link>.
                 </p>
               </div>
               <Button
@@ -1254,7 +1270,7 @@ export const HolidayAndRoutePlanningScreen: React.FC = () => {
                       <td colSpan={8} className="data-value py-8 px-3 text-center text-slate-400 font-semibold">
                         {weightRangesLoading
                           ? 'Loading weight ranges…'
-                          : 'No weight ranges found. Add one below or restart backend to auto-seed.'}
+                          : 'No weight ranges are configured. Add one below or open full weight range management.'}
                       </td>
                     </tr>
                   ) : (
@@ -1306,7 +1322,7 @@ export const HolidayAndRoutePlanningScreen: React.FC = () => {
                               <input
                                 type="number"
                                 min={0}
-                                step={1}
+                                step={0.1}
                                 value={editWeightForm.minKg}
                                 onChange={(e) =>
                                   setEditWeightForm((f) => ({ ...f, minKg: Number(e.target.value) || 0 }))
@@ -1322,7 +1338,7 @@ export const HolidayAndRoutePlanningScreen: React.FC = () => {
                               <input
                                 type="number"
                                 min={1}
-                                step={1}
+                                step={0.1}
                                 value={editWeightForm.maxKg}
                                 onChange={(e) =>
                                   setEditWeightForm((f) => ({ ...f, maxKg: Number(e.target.value) || 0 }))
@@ -1330,7 +1346,7 @@ export const HolidayAndRoutePlanningScreen: React.FC = () => {
                                 className="w-20 px-2 py-1 rounded-lg border border-slate-200 font-sans"
                               />
                             ) : (
-                              <span className="font-mono">{range.maxKg}</span>
+                              <span className="font-mono">{range.isOpenEnded ? 'Open-ended' : range.maxKg}</span>
                             )}
                           </td>
                           <td className="py-2.5 px-3">
@@ -1352,6 +1368,7 @@ export const HolidayAndRoutePlanningScreen: React.FC = () => {
                           <td className="py-2.5 px-3">
                             <Button
                               type="button"
+                              disabled={range.isArchived}
                               onClick={() => handleToggleWeightActive(range)}
                               className={`px-2 py-0.5 rounded-full text-[11px] font-bold uppercase border cursor-pointer ${
                                 range.isActive
@@ -1359,7 +1376,7 @@ export const HolidayAndRoutePlanningScreen: React.FC = () => {
                                   : 'bg-slate-100 text-slate-500 border-slate-200'
                               }`}
                             >
-                              {range.isActive ? 'Active' : 'Inactive'}
+                              {range.isArchived ? 'Archived' : range.isActive ? 'Active' : 'Inactive'}
                             </Button>
                           </td>
                           <td className="py-2.5 px-3">
@@ -1388,17 +1405,19 @@ export const HolidayAndRoutePlanningScreen: React.FC = () => {
                                 <>
                                   <Button aria-label="Edit"
                                     type="button"
+                                    disabled={range.isArchived || range.isOpenEnded}
                                     onClick={() => startEditWeight(range)}
                                     className="p-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 cursor-pointer"
                                     title="Edit"
                                   >
                                     <Pencil className="w-3.5 h-3.5" />
                                   </Button>
-                                  <Button aria-label="Deactivate"
+                                  <Button aria-label="Archive"
                                     type="button"
+                                    disabled={range.isArchived}
                                     onClick={() => handleDeleteWeightRange(range)}
                                     className="p-1.5 rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50 cursor-pointer"
-                                    title="Deactivate"
+                                    title="Archive"
                                   >
                                     <Trash2 className="w-3.5 h-3.5" />
                                   </Button>
@@ -1436,6 +1455,7 @@ export const HolidayAndRoutePlanningScreen: React.FC = () => {
                 <input aria-label="Min kg"
                   type="number"
                   min={0}
+                  step={0.1}
                   placeholder="Min kg"
                   value={newWeightForm.minKg}
                   onChange={(e) => setNewWeightForm((f) => ({ ...f, minKg: Number(e.target.value) || 0 }))}
@@ -1444,6 +1464,7 @@ export const HolidayAndRoutePlanningScreen: React.FC = () => {
                 <input aria-label="Max kg"
                   type="number"
                   min={1}
+                  step={0.1}
                   placeholder="Max kg"
                   value={newWeightForm.maxKg}
                   onChange={(e) => setNewWeightForm((f) => ({ ...f, maxKg: Number(e.target.value) || 0 }))}

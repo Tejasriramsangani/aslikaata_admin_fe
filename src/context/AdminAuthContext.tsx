@@ -3,6 +3,7 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { adminApiClient } from '../lib/api-client';
+import { installSessionActivityTracking } from '../lib/session-activity';
 
 export type AdminRole = 'SUPER_ADMIN' | 'ADMIN' | 'YARD_MANAGER' | 'DISPATCHER' | 'ACCOUNTANT';
 
@@ -21,8 +22,9 @@ interface AdminAuthContextType {
   admin: AdminUser | null;
   isAuthenticated: boolean;
   isLoading: boolean;
+  sessionExpiredMessage: string | null;
   login: (email: string, password: string) => Promise<{ success: boolean; error?: string }>;
-  logout: () => void;
+  logout: () => Promise<void>;
 }
 
 const AdminAuthContext = createContext<AdminAuthContextType | undefined>(undefined);
@@ -31,7 +33,7 @@ const isValidJwt = (token: string): boolean => {
   if (!token) return false;
   try {
     const payload = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
-    return !payload.exp || payload.exp * 1000 > Date.now();
+    return typeof payload.exp === 'number' && Number.isFinite(payload.exp) && payload.exp * 1000 > Date.now();
   } catch {
     return false;
   }
@@ -41,8 +43,13 @@ export const AdminAuthProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const router = useRouter();
   const [admin, setAdmin] = useState<AdminUser | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [sessionExpiredMessage, setSessionExpiredMessage] = useState<string | null>(null);
 
   useEffect(() => {
+    const startupWatchdog = window.setTimeout(() => {
+      setSessionExpiredMessage('Admin sign-in restoration is taking longer than expected. Check your connection and retry.');
+      setIsLoading(false);
+    }, 12_000);
     // Restore the session after a reload. The access token only lives 15 minutes,
     // so an expired one must be renewed with the (30 day) refresh token instead of
     // sending the admin back to the login screen.
@@ -75,8 +82,13 @@ export const AdminAuthProvider: React.FC<{ children: React.ReactNode }> = ({ chi
             adminApiClient.clearTokens();
             setAdmin(null);
           } else {
-            // Server unreachable or temporarily failing: keep the stored profile.
-            setAdmin(profile);
+            // Keep the cached profile only when a token pair remains. A terminal refresh
+            // rejection clears storage and dispatches auth-expired during this request.
+            const recoverable = Boolean(
+              localStorage.getItem('aslikaata_admin_access_token') ||
+              localStorage.getItem('aslikaata_admin_refresh_token'),
+            );
+            setAdmin(recoverable ? profile : null);
           }
         } else {
           adminApiClient.clearTokens();
@@ -86,12 +98,65 @@ export const AdminAuthProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         console.warn('AdminAuth initAuth error:', err);
         adminApiClient.clearTokens();
       } finally {
+        window.clearTimeout(startupWatchdog);
         setIsLoading(false);
       }
     };
 
     initAuth();
+    return () => window.clearTimeout(startupWatchdog);
   }, []);
+
+  useEffect(() => {
+    const onStorage = async (event: StorageEvent) => {
+      if (event.key !== 'aslikaata_admin_access_token' &&
+          event.key !== 'aslikaata_admin_refresh_token' &&
+          event.key !== 'aslikaata_admin_profile') return;
+      const accessToken = localStorage.getItem('aslikaata_admin_access_token');
+      const refreshToken = localStorage.getItem('aslikaata_admin_refresh_token');
+      if (!accessToken && !refreshToken) {
+        setAdmin(null);
+        router.push('/login?reason=session-ended');
+        return;
+      }
+      let profile: AdminUser | null = null;
+      try {
+        const stored = localStorage.getItem('aslikaata_admin_profile');
+        if (stored) profile = JSON.parse(stored) as AdminUser;
+      } catch { profile = null; }
+      if (!profile) return;
+      const me = await adminApiClient.get('/auth/me');
+      if (me.success && me.data?.staffRole) {
+        profile.role = me.data.staffRole as AdminRole;
+        profile.productAnalyticsRead = me.data.productAnalyticsRead === true;
+        setAdmin(profile);
+      } else if (me.success) {
+        adminApiClient.clearTokens();
+        setAdmin(null);
+        router.push('/login?reason=session-expired');
+      } else if (localStorage.getItem('aslikaata_admin_refresh_token')) {
+        setAdmin(profile);
+      }
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, [router]);
+
+  useEffect(() => {
+    const onAuthExpired = (event: Event) => {
+      setAdmin(null);
+      const detail = (event as CustomEvent<{ message?: string }>).detail;
+      setSessionExpiredMessage(detail?.message || 'Your Admin session expired. Sign in again to continue.');
+      router.push('/login?reason=session-expired');
+    };
+    window.addEventListener('aslikaata:auth-expired', onAuthExpired);
+    return () => window.removeEventListener('aslikaata:auth-expired', onAuthExpired);
+  }, [router]);
+
+  useEffect(() => installSessionActivityTracking(!!admin, async () => {
+    const result = await adminApiClient.recordSessionActivity();
+    if (!result.success) throw new Error('Activity update did not complete');
+  }), [admin?.userId]);
 
   /**
    * Real dynamic login with backend endpoint
@@ -118,6 +183,7 @@ export const AdminAuthProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         };
 
         setAdmin(profile);
+        setSessionExpiredMessage(null);
         localStorage.setItem('aslikaata_admin_profile', JSON.stringify(profile));
         return { success: true };
       }
@@ -134,9 +200,9 @@ export const AdminAuthProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     }
   };
 
-  const logout = () => {
+  const logout = async () => {
     setAdmin(null);
-    adminApiClient.clearTokens();
+    await adminApiClient.logout();
     if (typeof window !== 'undefined') {
       router.push('/login');
     }
@@ -148,6 +214,7 @@ export const AdminAuthProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         admin,
         isAuthenticated: !!admin,
         isLoading,
+        sessionExpiredMessage,
         login,
         logout,
       }}

@@ -5,20 +5,22 @@ import { adminApiClient } from '../../lib/api-client';
 import { Button, DialogSurface } from '../ui';
 
 type Address = { _id: string; line1: string; city: string; pincode: string; state?: string; isDefault?: boolean };
-type Option = { _id: string; name?: string; displayLabel?: string; startTime?: string; endTime?: string };
+type Option = { _id: string; name?: string; displayLabel?: string; startTime?: string; endTime?: string; revision?: number; isActive?: boolean; isArchived?: boolean };
 const fieldClass = 'mt-1 h-9 w-full rounded-md border border-input bg-background px-2 text-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring';
 
 export function CustomerPickupComposer({ customerId, addresses, onCreated }: { customerId: string; addresses: Address[]; onCreated: (pickupCode: string) => Promise<void> }) {
   const [open, setOpen] = useState(false); const [addressId, setAddressId] = useState(addresses.find((item) => item.isDefault)?._id || addresses[0]?._id || ''); const [date, setDate] = useState(''); const [slotId, setSlotId] = useState(''); const [weightId, setWeightId] = useState(''); const [categoryIds, setCategoryIds] = useState<string[]>([]); const [settlementPreference, setSettlementPreference] = useState('CASH'); const [remarks, setRemarks] = useState('');
   const [categories, setCategories] = useState<Option[]>([]); const [slots, setSlots] = useState<Option[]>([]); const [weights, setWeights] = useState<Option[]>([]); const [busy, setBusy] = useState(false); const [loading, setLoading] = useState(false); const [error, setError] = useState('');
-  useEffect(() => { if (!open) return; let active = true; void Promise.all([adminApiClient.get<Option[]>('/catalog/categories'), adminApiClient.get<Option[]>('/catalog/slots'), adminApiClient.get<Option[]>('/catalog/weight-ranges')]).then(([categoryResult, slotResult, weightResult]) => { if (!active) return; setCategories(categoryResult.success ? categoryResult.data : []); setSlots(slotResult.success ? slotResult.data : []); setWeights(weightResult.success ? weightResult.data : []); setError([categoryResult, slotResult, weightResult].some((item) => !item.success) ? 'Catalog data is unavailable. Close this form and try again.' : ''); }).finally(() => { if (active) setLoading(false); }); return () => { active = false; }; }, [open]);
+  useEffect(() => { if (!open) return; let active = true; void Promise.all([adminApiClient.get<Option[]>('/catalog/categories'), adminApiClient.get<Option[]>('/admin/catalog/slots'), adminApiClient.get<Option[]>('/admin/catalog/weight-ranges')]).then(([categoryResult, slotResult, weightResult]) => { if (!active) return; setCategories(categoryResult.success ? categoryResult.data : []); setSlots(slotResult.success ? slotResult.data.filter((item) => item.isActive !== false && item.isArchived !== true) : []); setWeights(weightResult.success ? weightResult.data.filter((item) => item.isActive === true && item.isArchived !== true) : []); setError([categoryResult, slotResult, weightResult].some((item) => !item.success) ? 'Catalog data is unavailable. Close this form and try again.' : ''); }).finally(() => { if (active) setLoading(false); }); return () => { active = false; }; }, [open]);
   const effectiveAddressId = addressId || addresses[0]?._id || '';
   const selectedAddress = useMemo(() => addresses.find((item) => item._id === effectiveAddressId), [addresses, effectiveAddressId]);
   const submit = async () => {
     if (busy || !effectiveAddressId || !date || !slotId || !weightId || !categoryIds.length) { setError('Select an address, date, time slot, weight range and at least one category.'); return; }
     setBusy(true); setError('');
     try {
-      const response = await adminApiClient.post<{ pickupCode?: string }>('/admin/pickups/request', { customerId, addressId: effectiveAddressId, scheduledDate: date, timeSlotId: slotId, estimatedWeightRangeId: weightId, categoryIds, settlementPreference, remarks: remarks.trim() || undefined });
+      const selectedWeight = weights.find((item) => item._id === weightId);
+      if (!selectedWeight?.revision) { setError('The selected weight range changed. Reload the catalog and select it again.'); return; }
+      const response = await adminApiClient.post<{ pickupCode?: string }>('/admin/pickups/request', { customerId, addressId: effectiveAddressId, scheduledDate: date, timeSlotId: slotId, estimatedWeightRangeId: weightId, estimatedWeightRangeRevision: selectedWeight.revision, categoryIds, settlementPreference, remarks: remarks.trim() || undefined });
       if (!response.success) { setError(response.error || 'Unable to create pickup.'); return; }
       if (!response.data.pickupCode) { setError('Pickup created but its reference was not returned.'); return; }
       await onCreated(response.data.pickupCode); setOpen(false);

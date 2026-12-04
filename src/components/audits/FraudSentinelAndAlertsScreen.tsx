@@ -1,26 +1,18 @@
 "use client";
 
 import { Button, StatusBadge, DialogSurface } from '../ui';
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import { adminApiClient } from '../../lib/api-client';
 import {
   ShieldAlert,
   AlertTriangle,
-  CheckCircle2,
-  Clock,
   Filter,
   Search,
-  Users,
-  Scale,
   Banknote,
   Sparkles,
-  ArrowRight,
-  TrendingDown,
   X,
   Check,
   Eye,
-  AlertCircle,
-  FileText,
   ShieldCheck,
   Flame,
 } from 'lucide-react';
@@ -53,13 +45,28 @@ export const FraudSentinelAndAlertsScreen: React.FC = () => {
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   const [activeModalAlert, setActiveModalAlert] = useState<FraudAlertRecord | null>(null);
-  const [isLoading, setIsLoading] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
+  const toastTimerRef = useRef<number | null>(null);
+
+  const showToast = useCallback((msg: string) => {
+    setToastMessage(msg);
+    if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = window.setTimeout(() => {
+      toastTimerRef.current = null;
+      setToastMessage(null);
+    }, 3500);
+  }, []);
+
+  useEffect(() => () => {
+    if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
+  }, []);
 
   useEffect(() => {
+    let active = true;
     const fetchAlerts = async () => {
-      setIsLoading(true);
       try {
         const res = await adminApiClient.get('/admin/operations/fraud-alerts');
+        if (!active) return;
         if (res.success && Array.isArray(res.data)) {
           setAlerts(res.data);
         } else {
@@ -67,19 +74,18 @@ export const FraudSentinelAndAlertsScreen: React.FC = () => {
           showToast(res.error || 'Unable to load audit alerts.');
         }
       } catch (err) {
-        console.warn('Failed to fetch fraud alerts:', err);
+        if (active) {
+          console.warn('Failed to fetch fraud alerts:', err);
+          showToast('Unable to load audit alerts. Check the connection and retry.');
+        }
       } finally {
-        setIsLoading(false);
+        if (active) setIsLoading(false);
       }
     };
 
     fetchAlerts();
-  }, []);
-
-  const showToast = (msg: string) => {
-    setToastMessage(msg);
-    setTimeout(() => setToastMessage(null), 3500);
-  };
+    return () => { active = false; };
+  }, [showToast]);
 
   // Metrics
   const metrics = useMemo(() => {
@@ -114,8 +120,8 @@ export const FraudSentinelAndAlertsScreen: React.FC = () => {
         ? { ...a, status: 'ACKNOWLEDGED_INVESTIGATING', notes } : a));
       setActiveModalAlert(null);
       showToast('Alert marked as Investigating.');
-    } catch (err: any) {
-      showToast(err.message || 'Failed to acknowledge alert.');
+    } catch (err: unknown) {
+      showToast(err instanceof Error ? err.message : 'Failed to acknowledge alert.');
     }
   };
 
@@ -134,8 +140,8 @@ export const FraudSentinelAndAlertsScreen: React.FC = () => {
         ? { ...a, status: 'RESOLVED_CLEARED', notes } : a));
       setActiveModalAlert(null);
       showToast('Alert resolved and archived into audit log.');
-    } catch (err: any) {
-      showToast(err.message || 'Failed to resolve alert.');
+    } catch (err: unknown) {
+      showToast(err instanceof Error ? err.message : 'Failed to resolve alert.');
     }
   };
 

@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 
 export default async function globalSetup() {
-  const response = await fetch('http://127.0.0.1:4100/api/v1/health');
+  const response = await fetch('http://127.0.0.1:4100/health');
   if (!response.ok) throw new Error(`Isolated backend health check failed: HTTP ${response.status}`);
   const body = await response.json();
   const health = body.data ?? body;

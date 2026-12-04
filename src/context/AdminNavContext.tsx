@@ -160,6 +160,9 @@ export const AdminNavProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     if (!adminId) return; // sockets require a valid token; connect only once signed in
     const socketUrl = getSocketBaseUrl();
     let socket: Socket | null = null;
+    let onAccessTokenUpdated: (() => void) | null = null;
+    let onSessionExpired: (() => void) | null = null;
+    let onStorage: ((event: StorageEvent) => void) | null = null;
 
     try {
       socket = io(socketUrl, {
@@ -184,6 +187,24 @@ export const AdminNavProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         setIsBackendConnected(false);
       });
 
+      const reauthorize = async () => {
+        const token = await adminApiClient.getValidAccessToken();
+        if (!token || !socket) return;
+        socket.auth = { token };
+        socket.disconnect();
+        socket.connect();
+      };
+      onAccessTokenUpdated = () => { void reauthorize(); };
+      onSessionExpired = () => { void reauthorize(); };
+      onStorage = (event: StorageEvent) => {
+        if (event.key === 'aslikaata_admin_access_token' || event.key === 'aslikaata_admin_refresh_token') {
+          void reauthorize();
+        }
+      };
+      socket.on('session.expired', onSessionExpired);
+      window.addEventListener('aslikaata:access-token-updated', onAccessTokenUpdated);
+      window.addEventListener('storage', onStorage);
+
       // Freelance-picker requests raised / decided (by anyone) -> keep badge + open list fresh
       socket.on('picker_request.created', () => {
         setPendingPickerRequests((c) => c + 1);
@@ -203,6 +224,9 @@ export const AdminNavProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     }
 
     return () => {
+      if (onAccessTokenUpdated) window.removeEventListener('aslikaata:access-token-updated', onAccessTokenUpdated);
+      if (onStorage) window.removeEventListener('storage', onStorage);
+      if (socket && onSessionExpired) socket.off('session.expired', onSessionExpired);
       if (socket) socket.disconnect();
       setIsBackendConnected(false);
     };

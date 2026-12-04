@@ -7,6 +7,17 @@ const LOCAL_API_URL = 'http://localhost:4000/api/v1';
 const LOCAL_SOCKET_URL = 'http://localhost:4000';
 const PRODUCTION_API_URL = 'https://api.aslikaata.in/api/v1';
 
+function configuredLoopbackUrl(value?: string): string | null {
+  try {
+    const url = new URL(value || '');
+    return url.protocol === 'http:' && ['localhost', '127.0.0.1', '::1'].includes(url.hostname)
+      ? url.origin
+      : null;
+  } catch {
+    return null;
+  }
+}
+
 function normalizeApiBaseUrl(value: string): string {
   const base = value.trim().replace(/\/+$/, '').replace(/(?:\/api\/v1)+$/i, '');
   return `${base}/api/v1`;
@@ -16,17 +27,21 @@ const CONFIGURED_API_URL = normalizeApiBaseUrl(
   process.env.NEXT_PUBLIC_API_URL ||
     (process.env.NODE_ENV === 'development' ? LOCAL_API_URL : PRODUCTION_API_URL),
 );
+const LOCAL_CONFIGURED_API_URL = configuredLoopbackUrl(process.env.NEXT_PUBLIC_API_URL)
+  ? normalizeApiBaseUrl(process.env.NEXT_PUBLIC_API_URL!)
+  : null;
+const LOCAL_CONFIGURED_SOCKET_URL = configuredLoopbackUrl(process.env.NEXT_PUBLIC_SOCKET_URL);
 
 const getApiBaseUrl = () => {
   if (typeof window !== 'undefined' && ['localhost', '127.0.0.1', '::1'].includes(window.location.hostname)) {
-    return LOCAL_API_URL;
+    return LOCAL_CONFIGURED_API_URL || LOCAL_API_URL;
   }
   return CONFIGURED_API_URL;
 };
 
 export function getSocketBaseUrl(): string {
   if (typeof window !== 'undefined' && ['localhost', '127.0.0.1', '::1'].includes(window.location.hostname)) {
-    return LOCAL_SOCKET_URL;
+    return LOCAL_CONFIGURED_SOCKET_URL || LOCAL_SOCKET_URL;
   }
   const configuredSocketUrl = process.env.NEXT_PUBLIC_SOCKET_URL?.trim();
   return (configuredSocketUrl || getApiBaseUrl()).replace(/(?:\/api\/v1)?\/?$/i, '');
@@ -60,6 +75,8 @@ class AdminApiClient {
   public setServiceLocation(id: string) { this.serviceLocationId = id; }
 
   private refreshPromise: Promise<string | null> | null = null;
+  private tokenMutationVersion = 0;
+  private readonly refreshLockName = 'aslikaata.admin.refresh.v1';
 
   private isTokenExpired(token: string): boolean {
     try {
@@ -73,10 +90,10 @@ class AdminApiClient {
           .join(''),
       );
       const { exp } = JSON.parse(jsonPayload);
-      if (!exp) return false;
+      if (typeof exp !== 'number' || !Number.isFinite(exp)) return true;
       return Date.now() >= exp * 1000 - 30000;
     } catch {
-      return false;
+      return true;
     }
   }
 
@@ -87,58 +104,147 @@ class AdminApiClient {
 
   public setTokens(token: string, refreshToken?: string) {
     if (typeof window === 'undefined') return;
+    this.tokenMutationVersion += 1;
     localStorage.setItem('aslikaata_admin_access_token', token);
     if (refreshToken) localStorage.setItem('aslikaata_admin_refresh_token', refreshToken);
   }
 
   public clearTokens() {
     if (typeof window === 'undefined') return;
+    this.tokenMutationVersion += 1;
     localStorage.removeItem('aslikaata_admin_access_token');
     localStorage.removeItem('aslikaata_admin_refresh_token');
     localStorage.removeItem('aslikaata_admin_profile');
+  }
+
+  private expireSession(message = 'Your Admin session expired. Sign in again to continue.', version?: number, expectedRefreshToken?: string | null) {
+    if (version !== undefined && version !== this.tokenMutationVersion) return;
+    if (expectedRefreshToken !== undefined && localStorage.getItem('aslikaata_admin_refresh_token') !== expectedRefreshToken) return;
+    this.clearTokens();
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('aslikaata:auth-expired', { detail: { message } }));
+    }
   }
 
   /** The stored access token, renewed with the refresh token first if it has expired. */
   public async getValidAccessToken(): Promise<string | null> {
     const token = this.getAccessToken();
     if (token && !this.isTokenExpired(token)) return token;
-    return this.acquireFreshToken();
+    const refreshed = await this.acquireFreshToken();
+    if (refreshed) return refreshed;
+    const current = this.getAccessToken();
+    return current === token ? token : current;
   }
 
-  public async acquireFreshToken(): Promise<string | null> {
+  private newRefreshRequestId(): string {
+    if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') return crypto.randomUUID();
+    return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (char) => {
+      const value = Math.floor(Math.random() * 16);
+      return (char === 'x' ? value : (value & 0x3) | 0x8).toString(16);
+    });
+  }
+
+  private async withRefreshLock<T>(operation: () => Promise<T>): Promise<T> {
+    if (typeof navigator !== 'undefined' && navigator.locks) {
+      return navigator.locks.request(this.refreshLockName, { mode: 'exclusive' }, operation);
+    }
+    const owner = this.newRefreshRequestId();
+    const lockKey = `${this.refreshLockName}:lease`;
+    try { void localStorage.getItem(lockKey); } catch { return operation(); }
+    const deadline = Date.now() + 15_000;
+    while (Date.now() < deadline) {
+      const now = Date.now();
+      let held: { owner?: string; expiresAt?: number } | null = null;
+      try { held = JSON.parse(localStorage.getItem(lockKey) || 'null'); } catch { held = null; }
+      if (!held?.owner || !Number.isFinite(held.expiresAt) || (held.expiresAt || 0) <= now) {
+        localStorage.setItem(lockKey, JSON.stringify({ owner, expiresAt: now + 20_000 }));
+        let confirmed: { owner?: string } | null = null;
+        try { confirmed = JSON.parse(localStorage.getItem(lockKey) || 'null'); } catch { confirmed = null; }
+        if (confirmed?.owner === owner) {
+          await new Promise((resolve) => setTimeout(resolve, 20));
+          try {
+            const latest = JSON.parse(localStorage.getItem(lockKey) || 'null');
+            if (latest?.owner === owner) return await operation();
+          } finally {
+            try {
+              const latest = JSON.parse(localStorage.getItem(lockKey) || 'null');
+              if (latest?.owner === owner) localStorage.removeItem(lockKey);
+            } catch { /* retry on the next refresh */ }
+          }
+        }
+      }
+      await new Promise((resolve) => setTimeout(resolve, 35 + Math.floor(Math.random() * 35)));
+    }
+    return operation();
+  }
+
+  private async refreshRequestId(refreshToken: string): Promise<string> {
+    const namespace = Uint8Array.from('6ba7b8119dad11d180b400c04fd430c8'.match(/../g) || [], (byte) => parseInt(byte, 16));
+    const tokenBytes = new TextEncoder().encode(refreshToken);
+    const input = new Uint8Array(namespace.length + tokenBytes.length);
+    input.set(namespace);
+    input.set(tokenBytes, namespace.length);
+    const digest = new Uint8Array(await crypto.subtle.digest('SHA-1', input));
+    digest[6] = (digest[6] & 0x0f) | 0x50;
+    digest[8] = (digest[8] & 0x3f) | 0x80;
+    const hex = Array.from(digest.slice(0, 16), (byte) => byte.toString(16).padStart(2, '0')).join('');
+    return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+  }
+
+  public async acquireFreshToken(observedAccessToken?: string): Promise<string | null> {
     if (this.refreshPromise) return this.refreshPromise;
-    this.refreshPromise = (async () => {
+    const pending = this.withRefreshLock(async () => {
+      const version = this.tokenMutationVersion;
+      let initialAccessToken: string | null = null;
       try {
+        const accessToken = this.getAccessToken();
+        initialAccessToken = accessToken;
+        const currentRefreshToken = typeof window !== 'undefined' ? localStorage.getItem('aslikaata_admin_refresh_token') : null;
+        if (observedAccessToken && accessToken && accessToken !== observedAccessToken) return accessToken;
+        if (!observedAccessToken && accessToken && !this.isTokenExpired(accessToken)) return accessToken;
         const refreshToken =
           typeof window !== 'undefined'
-            ? localStorage.getItem('aslikaata_admin_refresh_token')
+            ? currentRefreshToken
             : null;
         if (!refreshToken) {
-          this.clearTokens();
+          this.expireSession(undefined, version, null);
           return null;
         }
-        const refreshRes = await fetch(`${getApiBaseUrl()}/auth/refresh`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ refreshToken }),
-        });
+        const requestId = await this.refreshRequestId(refreshToken);
+        const controller = new AbortController();
+        const timeout = window.setTimeout(() => controller.abort(), 15_000);
+        let refreshRes: Response;
+        try {
+          refreshRes = await fetch(`${getApiBaseUrl()}/auth/refresh`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ refreshToken, requestId }),
+            signal: controller.signal,
+          });
+        } finally {
+          window.clearTimeout(timeout);
+        }
         const refreshData = await refreshRes.json().catch(() => ({}));
         const tokens = refreshData?.data || refreshData;
-        if (refreshRes.ok && tokens?.accessToken) {
-          this.setTokens(tokens.accessToken, tokens.refreshToken || refreshToken);
+        if (refreshRes.ok && tokens?.accessToken && tokens?.refreshToken &&
+            version === this.tokenMutationVersion && localStorage.getItem('aslikaata_admin_refresh_token') === refreshToken) {
+          this.setTokens(tokens.accessToken, tokens.refreshToken);
+          if (typeof window !== 'undefined') window.dispatchEvent(new Event('aslikaata:access-token-updated'));
           return tokens.accessToken;
         }
-        // The refresh token was rejected (expired/revoked): the session is over.
-        this.clearTokens();
+        if ([400, 401, 403].includes(refreshRes.status)) {
+          this.expireSession(undefined, version, refreshToken);
+        }
+        // Network, timeout, 429, and 5xx failures retain the existing session.
       } catch {
         // Network error: keep the stored tokens so a backend restart does not log everyone out.
-      } finally {
-        this.refreshPromise = null;
       }
-      return null;
-    })();
-
-    return this.refreshPromise;
+      const current = this.getAccessToken();
+      return current && current !== initialAccessToken ? current : null;
+    });
+    this.refreshPromise = pending;
+    try { return await pending; }
+    finally { if (this.refreshPromise === pending) this.refreshPromise = null; }
   }
 
   private async request<T = any>(
@@ -148,10 +254,12 @@ class AdminApiClient {
   ): Promise<ApiResponse<T>> {
     const isLoginEndpoint = endpoint.includes('/auth/admin/login');
     let token = this.getAccessToken();
+    const hasRefreshToken = typeof window !== 'undefined' && Boolean(localStorage.getItem('aslikaata_admin_refresh_token'));
+    const preflightRefreshAttempted = !isLoginEndpoint && hasRefreshToken && (!token || this.isTokenExpired(token));
 
-    if (!isLoginEndpoint && token && this.isTokenExpired(token)) {
+    if (!isLoginEndpoint && (token && this.isTokenExpired(token) || !token && hasRefreshToken)) {
       const freshToken = await this.acquireFreshToken();
-      token = freshToken;
+      token = freshToken || token;
     }
 
     const cleanEndpoint = endpoint.startsWith('/') ? endpoint : `/${endpoint}`;
@@ -184,9 +292,9 @@ class AdminApiClient {
       const json = await response.json().catch(() => ({}));
 
       if (!response.ok) {
-        if (response.status === 401 && typeof window !== 'undefined' && !isLoginEndpoint) {
-          const freshToken = await this.acquireFreshToken();
-          if (freshToken) {
+        if (response.status === 401 && typeof window !== 'undefined' && !isLoginEndpoint && !preflightRefreshAttempted) {
+          const freshToken = await this.acquireFreshToken(token || undefined);
+          if (freshToken && method === 'GET') {
             headers['Authorization'] = `Bearer ${freshToken}`;
             const retryRes = await fetch(url, {
               method,
@@ -233,13 +341,20 @@ class AdminApiClient {
   public async getBlob(endpoint: string): Promise<Blob | null> {
     const url = `${getApiBaseUrl()}${endpoint}`;
     const headers = new Headers();
-    const token = this.getAccessToken();
+    const token = await this.getValidAccessToken();
+    if (!token) return null;
     if (token) headers.set('Authorization', `Bearer ${token}`);
     if (this.serviceLocationId && this.serviceLocationId !== 'all') {
       headers.set('x-service-location-id', this.serviceLocationId);
     }
     try {
-      const response = await fetch(url, { method: 'GET', headers, cache: 'no-store' });
+      let response = await fetch(url, { method: 'GET', headers, cache: 'no-store' });
+      if (response.status === 401) {
+        const freshToken = await this.acquireFreshToken(token);
+        if (!freshToken) return null;
+        headers.set('Authorization', `Bearer ${freshToken}`);
+        response = await fetch(url, { method: 'GET', headers, cache: 'no-store' });
+      }
       return response.ok ? await response.blob() : null;
     } catch {
       return null;
@@ -275,7 +390,15 @@ class AdminApiClient {
       ? `${cleanEndpoint}${cleanEndpoint.includes('?') ? '&' : '?'}divisionId=${encodeURIComponent(this.serviceLocationId)}`
       : cleanEndpoint;
     try {
-      const response = await fetch(`${getApiBaseUrl()}${routedEndpoint}`, { headers: { Authorization: `Bearer ${token}`, Accept: 'text/csv' }, cache: 'no-store' });
+      const url = `${getApiBaseUrl()}${routedEndpoint}`;
+      const headers = { Authorization: `Bearer ${token}`, Accept: 'text/csv' };
+      let response = await fetch(url, { headers, cache: 'no-store' });
+      if (response.status === 401) {
+        const freshToken = await this.acquireFreshToken(token);
+        if (!freshToken) return { success: false, error: 'The Admin session could not be renewed. Please retry when the connection is restored.' };
+        headers.Authorization = `Bearer ${freshToken}`;
+        response = await fetch(url, { headers, cache: 'no-store' });
+      }
       if (!response.ok) {
         const json = await response.json().catch(() => ({}));
         return { success: false, error: extractErrorMessage(json, response.status) };
@@ -285,6 +408,39 @@ class AdminApiClient {
       return { success: true, blob: await response.blob(), filename };
     } catch {
       return { success: false, error: 'Could not download the inventory report.' };
+    }
+  }
+
+  public async recordSessionActivity(): Promise<ApiResponse<{ recorded: boolean }>> {
+    return this.post('/auth/activity');
+  }
+
+  public async logout(): Promise<void> {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 3000);
+    const refreshToken = typeof window !== 'undefined' ? localStorage.getItem('aslikaata_admin_refresh_token') : null;
+    try {
+      this.clearTokens();
+    } catch {
+      window.dispatchEvent(new CustomEvent('aslikaata:auth-expired', {
+        detail: { message: 'This browser could not clear the Admin session. Close this tab and sign in again before continuing.' },
+      }));
+    }
+    try {
+      if (refreshToken) {
+        await fetch(`${getApiBaseUrl()}/auth/revoke`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ refreshToken }),
+          signal: controller.signal,
+          cache: 'no-store',
+        });
+      }
+    } catch {
+      // Clear the local session even when logout cannot reach the server.
+    } finally {
+      clearTimeout(timeout);
+      // Local storage was cleared before the network call, so a late refresh cannot resurrect this session.
     }
   }
 }
