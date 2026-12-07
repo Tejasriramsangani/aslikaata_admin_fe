@@ -44,3 +44,13 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Local browser runs, logs, and credentials
+/.design-qa/
+**/chrome-profile*/
+**/browser-profile*/
+**/edge-profile*/
+*.log
+*.key
+*.p12
+*.pfx
