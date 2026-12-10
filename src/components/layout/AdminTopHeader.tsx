@@ -1,18 +1,21 @@
 import { Button } from '../ui';
 import React, { useState } from 'react';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import {
   Search,
   MapPin,
   UserCheck,
   ChevronDown,
   LogOut,
+  KeyRound,
+  RefreshCw,
   Menu,
   PanelLeftClose,
   PanelLeftOpen,
 } from 'lucide-react';
 import { useAdminNav } from '../../context/AdminNavContext';
 import { useAdminAuth } from '../../context/AdminAuthContext';
+import { ChangePasswordModal } from './ChangePasswordModal';
 
 const serviceLocationLabel = (location: { name: string; city?: string; state?: string }) => {
   const isVijayawada = /vijayawada/i.test(`${location.city || ''} ${location.name}`);
@@ -23,6 +26,21 @@ const serviceLocationLabel = (location: { name: string; city?: string; state?: s
 
 export const AdminTopHeader: React.FC = () => {
   const pathname = usePathname();
+  const router = useRouter();
+  const [isChangePasswordOpen, setIsChangePasswordOpen] = useState(false);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [lastUpdated, setLastUpdated] = useState<string | null>(null);
+
+  const handleGlobalRefresh = () => {
+    if (isRefreshing) return;
+    setIsRefreshing(true);
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('aslikaata:admin-refresh'));
+    }
+    router.refresh();
+    setLastUpdated(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }));
+    setTimeout(() => setIsRefreshing(false), 600);
+  };
   const {
     selectedDivisionId,
     setSelectedDivisionId,
@@ -83,18 +101,12 @@ export const AdminTopHeader: React.FC = () => {
         <div className={`relative min-w-0 ${singleLocation ? 'hidden' : ''}`}>
           <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-md px-2.5 text-xs font-bold text-slate-700 hover:border-slate-300 transition-colors">
             <MapPin className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
-            <select
+            <span
               aria-label="Division"
-              value={selectedDivisionId}
-              onChange={(e) => setSelectedDivisionId(e.target.value)}
-              className="max-w-[120px] sm:max-w-[180px] bg-transparent text-xs font-bold text-slate-800 outline-none cursor-pointer pr-1"
+              className="max-w-[160px] sm:max-w-[200px] text-xs font-bold text-slate-800 pr-1 truncate"
             >
-              {divisions.map((div) => (
-                <option key={div.id} value={div.id}>
-                  {div.code === 'ALL' ? 'All Locations' : serviceLocationLabel(div)}
-                </option>
-              ))}
-            </select>
+              Vijayawada, Andhra Pradesh
+            </span>
           </div>
         </div>
 
@@ -112,6 +124,17 @@ export const AdminTopHeader: React.FC = () => {
             ⌘K
           </span>
         </div>
+
+        {/* CF-02 Global Manual Refresh */}
+        <Button
+          onClick={handleGlobalRefresh}
+          disabled={isRefreshing}
+          title={lastUpdated ? `Last updated: ${lastUpdated}` : 'Refresh Admin data'}
+          className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-bold text-slate-700 transition-colors cursor-pointer disabled:opacity-60"
+        >
+          <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin text-emerald-700' : ''}`} />
+          <span className="hidden md:inline">{isRefreshing ? 'Refreshing...' : 'Refresh'}</span>
+        </Button>
 
         {/* Real-time Connection Indicator */}
         <div
@@ -161,6 +184,16 @@ export const AdminTopHeader: React.FC = () => {
               <Button
                 onClick={() => {
                   setIsRoleDropdownOpen(false);
+                  setIsChangePasswordOpen(true);
+                }}
+                className="w-full flex items-center gap-2 px-2.5 py-2 rounded-xl text-xs font-bold text-slate-700 hover:bg-emerald-50 hover:text-emerald-800 transition-colors cursor-pointer"
+              >
+                <KeyRound className="w-3.5 h-3.5" />
+                Change Password
+              </Button>
+              <Button
+                onClick={() => {
+                  setIsRoleDropdownOpen(false);
                   logout();
                 }}
                 className="w-full flex items-center gap-2 px-2.5 py-2 rounded-xl text-xs font-bold text-rose-700 hover:bg-rose-50 transition-colors cursor-pointer"
@@ -172,6 +205,11 @@ export const AdminTopHeader: React.FC = () => {
           )}
         </div>
       </div>
+      <ChangePasswordModal
+        isOpen={isChangePasswordOpen}
+        onClose={() => setIsChangePasswordOpen(false)}
+        onSuccess={() => logout()}
+      />
     </header>
   );
 };

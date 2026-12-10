@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useAdminAuth } from '../../context/AdminAuthContext';
 import { adminApiClient } from '../../lib/api-client';
+import { normalizeExpectedUpdatedAt } from '../../lib/timestamp';
 import { Button } from '../ui';
 
 type CustomerProfile = { id: string; fullName: string | null; email?: string | null; mobile: string; profileUpdatedAt?: string; status: string };
@@ -28,7 +29,7 @@ export function CustomerProfileEditor({ customer, onSaved }: { customer: Custome
           if (busy || !customer.profileUpdatedAt) return;
           setBusy(true); setError('');
           try {
-            const result = await adminApiClient.patch(`/admin/customer-profiles/${customer.id}`, { fullName: name.trim(), ...(email.trim() ? { email: email.trim() } : {}), expectedUpdatedAt: customer.profileUpdatedAt });
+            const result = await adminApiClient.patch(`/admin/customer-profiles/${customer.id}`, { fullName: name.trim(), ...(email.trim() ? { email: email.trim() } : {}), expectedUpdatedAt: normalizeExpectedUpdatedAt(customer.profileUpdatedAt) });
             if (!result.success) { setError(result.error || 'Unable to save customer.'); return; }
             await onSaved(); setOpen(false);
           } catch { setError('Unable to save customer. Reload before retrying.'); }

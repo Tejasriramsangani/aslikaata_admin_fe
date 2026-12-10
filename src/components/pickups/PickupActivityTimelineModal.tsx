@@ -84,10 +84,14 @@ export interface ActivityPickupDetails {
 export interface WeighedItem {
   categoryId: string;
   productName: string;
+  unit?: 'KG' | 'PIECE';
+  pricingModel?: string;
+  pieceCount?: number;
   grossWeightGrams: number;
   wastageGrams: number;
   netWeightGrams: number;
   ratePerKgSnapshot: number;
+  appliedUnitRatePaise?: number;
   amount: number;
 }
 
@@ -100,6 +104,7 @@ export interface ActivityReport {
     grossWeightGrams?: number;
     wastageGrams?: number;
     netWeightGrams?: number;
+    totalPieceCount?: number;
     totalAmount?: number;
   };
   settlement?: {
@@ -700,7 +705,7 @@ export const PickupActivityTimelineModal: React.FC<PickupActivityTimelineModalPr
                       {((data.totals?.netWeightGrams || 0) / 1000).toLocaleString('en-IN', {
                         maximumFractionDigits: 2,
                       })}{' '}
-                      kg
+                      kg{data.totals?.totalPieceCount ? ` · ${data.totals.totalPieceCount} pcs` : ''}
                     </span>
                   </div>
 
@@ -712,7 +717,7 @@ export const PickupActivityTimelineModal: React.FC<PickupActivityTimelineModalPr
                           <th className="p-2.5 text-right">Gross Wt</th>
                           <th className="p-2.5 text-right">Deduction</th>
                           <th className="p-2.5 text-right">Net Wt</th>
-                          <th className="p-2.5 text-right">Rate / kg</th>
+                          <th className="p-2.5 text-right">Unit Rate</th>
                           <th className="p-2.5 text-right rounded-r-lg">Total Amount</th>
                         </tr>
                       </thead>
@@ -724,16 +729,16 @@ export const PickupActivityTimelineModal: React.FC<PickupActivityTimelineModalPr
                               <span>{item.productName}</span>
                             </td>
                             <td className="p-2.5 text-right font-mono text-slate-600">
-                              {(item.grossWeightGrams / 1000).toFixed(2)} kg
+                              {item.unit === 'PIECE' ? '—' : `${(item.grossWeightGrams / 1000).toFixed(2)} kg`}
                             </td>
                             <td className="p-2.5 text-right font-mono text-rose-600">
-                              {(item.wastageGrams / 1000).toFixed(2)} kg
+                              {item.unit === 'PIECE' ? '—' : `${(item.wastageGrams / 1000).toFixed(2)} kg`}
                             </td>
                             <td className="p-2.5 text-right font-mono font-bold text-slate-900">
-                              {(item.netWeightGrams / 1000).toFixed(2)} kg
+                              {item.unit === 'PIECE' ? `${item.pieceCount || 0} pcs` : `${(item.netWeightGrams / 1000).toFixed(2)} kg`}
                             </td>
                             <td className="p-2.5 text-right font-mono text-slate-700">
-                              {formatRupees(item.ratePerKgSnapshot)}/kg
+                              {formatRupees(item.appliedUnitRatePaise ?? item.ratePerKgSnapshot)}/{item.unit === 'PIECE' ? 'piece' : 'kg'}
                             </td>
                             <td className="p-2.5 text-right font-mono font-bold text-emerald-800">
                               {formatRupees(item.amount)}
@@ -751,7 +756,7 @@ export const PickupActivityTimelineModal: React.FC<PickupActivityTimelineModalPr
                             {((data.totals?.wastageGrams || 0) / 1000).toFixed(2)} kg
                           </td>
                           <td className="p-2.5 text-right font-mono text-emerald-800 font-bold">
-                            {((data.totals?.netWeightGrams || 0) / 1000).toFixed(2)} kg
+                            {((data.totals?.netWeightGrams || 0) / 1000).toFixed(2)} kg{data.totals?.totalPieceCount ? ` · ${data.totals.totalPieceCount} pcs` : ''}
                           </td>
                           <td className="p-2.5 text-right">—</td>
                           <td className="p-2.5 text-right font-mono text-emerald-800 text-sm">

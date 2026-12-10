@@ -1,6 +1,7 @@
 "use client";
 
 import { Button, DialogSurface } from '../ui';
+import { normalizeExpectedUpdatedAt } from '../../lib/timestamp';
 import React, { useState, useEffect, useMemo } from 'react';
 import {
   Plus,
@@ -221,7 +222,7 @@ export const RatesAndMarginScreen: React.FC = () => {
     const next = !cat.isActive;
     const res = await adminApiClient.patch(`/admin/catalog/categories/${cat.id}`, {
       isActive: next,
-      expectedUpdatedAt: cat.updatedAt,
+      expectedUpdatedAt: normalizeExpectedUpdatedAt(cat.updatedAt),
     });
     if (!res.success) {
       showToast(`Could not update ${cat.name}: ${res.error || 'Backend rejected update'}`);
@@ -239,7 +240,7 @@ export const RatesAndMarginScreen: React.FC = () => {
     const next = !row.isActive;
     const res = await adminApiClient.patch(`/admin/catalog/products/${row.productId}`, {
       isActive: next,
-      expectedUpdatedAt: row.version,
+      expectedUpdatedAt: normalizeExpectedUpdatedAt(row.version),
     });
     if (!res.success) {
       showToast(`Could not update ${row.name}: ${res.error || 'Backend rejected update'}`);

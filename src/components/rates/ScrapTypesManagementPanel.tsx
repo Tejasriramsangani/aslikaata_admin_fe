@@ -487,7 +487,7 @@ function ScrapTypeFormModal({
 
   const [mappingMode, setMappingMode] = useState<MappingMode>(initial.mappingMode || 'INDEPENDENT');
   const [mappedCategoryIds, setMappedCategoryIds] = useState<string[]>(initial.mappedCategoryIds || []);
-  const [mappedProductIds, setMappedProductIds] = useState<string[]>(initial.mappedProductIds || []);
+  const [mappedProductIds, setMappedProductIds] = useState<string[]>(() => Array.from(new Set(initial.mappedProductIds || [])));
   const [catalogSearch, setCatalogSearch] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -580,8 +580,8 @@ function ScrapTypeFormModal({
       imageSource: imageUrl ? imageSource : 'DEFAULT',
       fallbackEmoji: fallbackEmoji.trim() || '♻️',
       mappingMode,
-      mappedCategoryIds: mappingMode === 'CATEGORIES' || mappingMode === 'HYBRID' ? mappedCategoryIds : [],
-      mappedProductIds: mappingMode === 'PRODUCTS' || mappingMode === 'HYBRID' ? mappedProductIds : [],
+      mappedCategoryIds: mappingMode === 'CATEGORIES' || mappingMode === 'HYBRID' ? Array.from(new Set(mappedCategoryIds)) : [],
+      mappedProductIds: mappingMode === 'PRODUCTS' || mappingMode === 'HYBRID' ? Array.from(new Set(mappedProductIds)) : [],
       displayOrder: Math.max(0, Number(displayOrder) || 0),
       isActive,
       ...(isEdit && initial.version ? { expectedVersion: initial.version } : {}),

@@ -6,6 +6,8 @@ import { useRouter } from 'next/navigation';
 import { useDeferredValue, useEffect, useState } from 'react';
 import { adminApiClient } from '../../lib/api-client';
 import { Button, DialogSurface, Skeleton, StatusBadge } from '../ui';
+import { CrudModal } from '../ui/CrudModal';
+import { normalizeExpectedUpdatedAt } from '../../lib/timestamp';
 import { ProductTransactionsDialog } from './ProductTransactionsDialog';
 import { RatePublishDialog } from './RatePublishDialog';
 import { RateHistoryDialog } from './RateHistoryDialog';
@@ -167,6 +169,7 @@ export function ScrapCatalogManagementScreen() {
   const [rateForm, setRateForm] = useState<null | { material: Material; rupees: string }>(null);
   const [historyMaterial, setHistoryMaterial] = useState<Material | null>(null);
   const [transactionMaterial, setTransactionMaterial] = useState<Material | null>(null);
+  const [detailMaterial, setDetailMaterial] = useState<Material | null>(null);
   const [imagePreview, setImagePreview] = useState<Material | null>(null);
   const [publishMaterial, setPublishMaterial] = useState<Material | null>(null);
   const [history, setHistory] = useState<RateHistory | null>(null);
@@ -253,7 +256,8 @@ export function ScrapCatalogManagementScreen() {
 
   const setCategoryArchived = async (category: Category, archived: boolean) => {
     if (!window.confirm(`${archived ? 'Archive' : 'Restore'} ${category.name}?`)) return;
-    const result = await adminApiClient.patch(`/admin/catalog/categories/${category.id}`, { expectedUpdatedAt: category.updatedAt, archived });
+    const expectedUpdatedAt = normalizeExpectedUpdatedAt(category.updatedAt);
+    const result = await adminApiClient.patch(`/admin/catalog/categories/${category.id}`, { expectedUpdatedAt, archived });
     if (!result.success) { setError(result.error || 'Category status could not be changed.'); return; }
     refresh(`Category ${archived ? 'archived' : 'restored'}.`);
   };
@@ -266,7 +270,8 @@ export function ScrapCatalogManagementScreen() {
   };
 
   const setProductArchived = async (product: Material, archived: boolean) => {
-    const result = await adminApiClient.patch(`/admin/catalog/products/${product.id}`, { expectedUpdatedAt: product.updatedAt, archived });
+    const expectedUpdatedAt = normalizeExpectedUpdatedAt(product.updatedAt);
+    const result = await adminApiClient.patch(`/admin/catalog/products/${product.id}`, { expectedUpdatedAt, archived });
     if (!result.success) { setError(result.error || 'Product status could not be changed.'); return; }
     refresh(`Product ${archived ? 'archived' : 'restored'}.`);
   };
@@ -275,7 +280,7 @@ export function ScrapCatalogManagementScreen() {
     if (!categoryForm || !categoryForm.name.trim() || !categoryForm.code.trim()) return;
     setSaving(true);
     const result = categoryForm.id
-      ? await adminApiClient.patch(`/admin/catalog/categories/${categoryForm.id}`, { name: categoryForm.name.trim(), description: categoryForm.description.trim(), displayOrder: categoryForm.displayOrder, isActive: categoryForm.isActive, archived: categoryForm.archived, expectedUpdatedAt: categoryForm.updatedAt })
+      ? await adminApiClient.patch(`/admin/catalog/categories/${categoryForm.id}`, { name: categoryForm.name.trim(), description: categoryForm.description.trim(), displayOrder: categoryForm.displayOrder, isActive: categoryForm.isActive, archived: categoryForm.archived, expectedUpdatedAt: normalizeExpectedUpdatedAt(categoryForm.updatedAt) })
       : await adminApiClient.post('/admin/catalog/categories', { name: categoryForm.name.trim(), code: categoryForm.code.trim().toUpperCase(), description: categoryForm.description.trim(), displayOrder: categoryForm.displayOrder });
     setSaving(false);
     if (!result.success) { setError(result.error || 'Category could not be saved.'); return; }
@@ -302,7 +307,7 @@ export function ScrapCatalogManagementScreen() {
     }
     setSaving(true);
     const result = materialForm.id
-      ? await adminApiClient.patch(`/admin/catalog/products/${materialForm.id}`, { name: materialForm.name.trim(), description: materialForm.description.trim(), displayOrder: materialForm.displayOrder, categoryId: materialForm.categoryId, isActive: materialForm.isActive, archived: materialForm.archived, expectedUpdatedAt: materialForm.updatedAt, ...(materialForm.pricingModel !== materialForm.originalPricingModel ? { pricingModel: materialForm.pricingModel, expectedRateId: materialForm.expectedRateId, ratePerKg: materialForm.ratePerKg.trim() ? Math.round(Number(materialForm.ratePerKg) * 100) : undefined, ratePerPiece: materialForm.ratePerPiece.trim() ? Math.round(Number(materialForm.ratePerPiece) * 100) : undefined, minimumPerPiece: materialForm.minimumPerPiece.trim() ? Math.round(Number(materialForm.minimumPerPiece) * 100) : undefined, maximumPerPiece: materialForm.maximumPerPiece.trim() ? Math.round(Number(materialForm.maximumPerPiece) * 100) : undefined, pricingChangeReason: materialForm.pricingChangeReason.trim() } : {}) })
+      ? await adminApiClient.patch(`/admin/catalog/products/${materialForm.id}`, { name: materialForm.name.trim(), description: materialForm.description.trim(), displayOrder: materialForm.displayOrder, categoryId: materialForm.categoryId, isActive: materialForm.isActive, archived: materialForm.archived, expectedUpdatedAt: normalizeExpectedUpdatedAt(materialForm.updatedAt), ...(materialForm.pricingModel !== materialForm.originalPricingModel ? { pricingModel: materialForm.pricingModel, expectedRateId: materialForm.expectedRateId, ratePerKg: materialForm.ratePerKg.trim() ? Math.round(Number(materialForm.ratePerKg) * 100) : undefined, ratePerPiece: materialForm.ratePerPiece.trim() ? Math.round(Number(materialForm.ratePerPiece) * 100) : undefined, minimumPerPiece: materialForm.minimumPerPiece.trim() ? Math.round(Number(materialForm.minimumPerPiece) * 100) : undefined, maximumPerPiece: materialForm.maximumPerPiece.trim() ? Math.round(Number(materialForm.maximumPerPiece) * 100) : undefined, pricingChangeReason: materialForm.pricingChangeReason.trim() } : {}) })
       : await adminApiClient.post('/admin/catalog/products', { name: materialForm.name.trim(), code: materialForm.code.trim().toUpperCase(), description: materialForm.description.trim(), displayOrder: materialForm.displayOrder, categoryId: materialForm.categoryId, pricingModel: materialForm.pricingModel });
     setSaving(false);
     if (!result.success) { setError(result.error || 'Material could not be saved.'); return; }
@@ -352,6 +357,37 @@ export function ScrapCatalogManagementScreen() {
   return <div className="flex flex-col gap-4">
     {imagePreview?.imageUrl && <DialogSurface label={`${imagePreview.name} image preview`} onClose={() => setImagePreview(null)} className="w-full max-w-2xl bg-card p-4"><div className="flex items-center justify-between gap-3"><div><h2 className="text-lg font-bold">{imagePreview.name}</h2><p className="text-xs text-muted-foreground">Saved product image</p></div><Button variant="outline" size="sm" onClick={() => setImagePreview(null)}>Close</Button></div><div className="mt-4 flex max-h-[70vh] justify-center overflow-hidden rounded-md border bg-muted"><img src={imagePreview.imageUrl} alt={`${imagePreview.name} catalogue image`} className="max-h-[70vh] max-w-full object-contain" /></div></DialogSurface>}
     {transactionMaterial && <ProductTransactionsDialog productId={transactionMaterial.id} productName={transactionMaterial.name} onClose={() => setTransactionMaterial(null)} />}
+      {detailMaterial && (
+        <CrudModal
+          open={Boolean(detailMaterial)}
+          onClose={() => setDetailMaterial(null)}
+          title={detailMaterial.name}
+          description={`Material code: ${detailMaterial.code} · Category: ${detailMaterial.categoryName || '—'}`}
+          size="lg"
+          primaryLabel="Edit Material"
+          onPrimary={() => {
+            const m = detailMaterial;
+            setDetailMaterial(null);
+            setMaterialForm({ id: m.id, name: m.name, code: m.code, description: m.description || '', displayOrder: m.displayOrder || 0, imageUrl: m.imageUrl, categoryId: m.categoryId, pricingModel: m.pricingModel, originalPricingModel: m.pricingModel, expectedRateId: m.activeRateId, ratePerKg: '', ratePerPiece: '', minimumPerPiece: '', maximumPerPiece: '', pricingChangeReason: '', isActive: m.isActive, archived: Boolean(m.archivedAt), updatedAt: m.updatedAt });
+          }}
+          cancelLabel="Close"
+        >
+          <div className="grid gap-4 sm:grid-cols-2 text-sm">
+            <div className="space-y-2">
+              <p><span className="font-semibold text-[#5B7062]">Pricing Model:</span> {detailMaterial.pricingModel}</p>
+              <p><span className="font-semibold text-[#5B7062]">Current Rate:</span> {detailMaterial.ratePerKgPaise ? rupees(detailMaterial.ratePerKgPaise) : '—'}</p>
+              <p><span className="font-semibold text-[#5B7062]">Status:</span> {detailMaterial.archivedAt ? 'Archived' : detailMaterial.isActive ? 'Active' : 'Inactive'}</p>
+              <p><span className="font-semibold text-[#5B7062]">Display Order:</span> {detailMaterial.displayOrder ?? 0}</p>
+              {detailMaterial.description && <p><span className="font-semibold text-[#5B7062]">Description:</span> {detailMaterial.description}</p>}
+            </div>
+            {detailMaterial.imageUrl && (
+              <div className="flex items-center justify-center rounded-xl border border-[#DCE5DF] bg-[#F8FAF9] p-3">
+                <img src={detailMaterial.imageUrl} alt={detailMaterial.name} className="max-h-40 rounded-lg object-contain" />
+              </div>
+            )}
+          </div>
+        </CrudModal>
+      )}
     {publishMaterial && <RatePublishDialog key={publishMaterial.id} material={publishMaterial} onClose={() => setPublishMaterial(null)} onPublished={() => { setPublishMaterial(null); refresh('New immutable rate published.'); }} />}
     {bulkRatesOpen && <BulkRateUpdateDialog onClose={() => setBulkRatesOpen(false)} onPublished={() => { setBulkRatesOpen(false); refresh('Bulk rate revisions published atomically.'); }} />}
     <div className="order-0 flex flex-wrap items-end justify-between gap-3">
@@ -389,7 +425,7 @@ export function ScrapCatalogManagementScreen() {
           <td className="num whitespace-nowrap px-3 py-2.5 text-right font-semibold">{displayRate(material)}{displayIndicativeRange(material) && <span className="block text-[10px] font-normal text-muted-foreground">{displayIndicativeRange(material)}</span>}</td><td className="num px-3 py-2.5">{material.pricingModel === 'FIXED_PER_KG' ? 'KG' : 'PIECE'}</td>
           <td className="px-3 py-2.5"><StatusBadge status={material.archivedAt ? 'ARCHIVED' : material.isActive && material.categoryActive ? 'ACTIVE' : 'INACTIVE'}>{material.archivedAt ? 'Archived' : material.isActive && material.categoryActive ? 'Active' : 'Inactive'}</StatusBadge>{!material.categoryActive && <p className="mt-1 text-xs text-muted-foreground">Category inactive</p>}</td>
           <td className="num whitespace-nowrap px-3 py-2.5 text-xs">{formatDate(material.rateEffectiveFrom || material.updatedAt)}</td>
-          <td className="px-3 py-2.5"><div className="flex flex-wrap items-center gap-1"><Button variant="ghost" size="sm" onClick={() => router.push(`/pricing/products/${material.id}`)}>Details</Button><Button variant="ghost" size="sm" onClick={() => setMaterialForm({ id: material.id, name: material.name, code: material.code, description: material.description || '', displayOrder: material.displayOrder || 0, imageUrl: material.imageUrl, categoryId: material.categoryId, pricingModel: material.pricingModel, originalPricingModel: material.pricingModel, expectedRateId: material.activeRateId, ratePerKg: '', ratePerPiece: '', minimumPerPiece: '', maximumPerPiece: '', pricingChangeReason: '', isActive: material.isActive, archived: Boolean(material.archivedAt), updatedAt: material.updatedAt })}>Edit</Button><Button variant="ghost" size="sm" onClick={() => setTransactionMaterial(material)}>Transactions</Button><Button variant="ghost" size="sm" onClick={() => void setProductArchived(material, !material.archivedAt)}>{material.archivedAt ? 'Restore' : 'Archive'}</Button><Button variant="ghost" size="sm" onClick={() => void deleteEntity(`/admin/catalog/products/${material.id}`, material.name, 'product')}>Delete</Button></div></td>
+          <td className="px-3 py-2.5"><div className="flex flex-wrap items-center gap-1"><Button variant="ghost" size="sm" onClick={() => setDetailMaterial(material)}>Details</Button><Button variant="ghost" size="sm" onClick={() => setMaterialForm({ id: material.id, name: material.name, code: material.code, description: material.description || '', displayOrder: material.displayOrder || 0, imageUrl: material.imageUrl, categoryId: material.categoryId, pricingModel: material.pricingModel, originalPricingModel: material.pricingModel, expectedRateId: material.activeRateId, ratePerKg: '', ratePerPiece: '', minimumPerPiece: '', maximumPerPiece: '', pricingChangeReason: '', isActive: material.isActive, archived: Boolean(material.archivedAt), updatedAt: material.updatedAt })}>Edit</Button><Button variant="ghost" size="sm" onClick={() => setTransactionMaterial(material)}>Transactions</Button><Button variant="ghost" size="sm" onClick={() => void setProductArchived(material, !material.archivedAt)}>{material.archivedAt ? 'Restore' : 'Archive'}</Button><Button variant="ghost" size="sm" onClick={() => void deleteEntity(`/admin/catalog/products/${material.id}`, material.name, 'product')}>Delete</Button></div></td>
         </tr>) : <tr><td colSpan={7} className="p-10 text-center text-sm text-muted-foreground">No materials match the selected filters.</td></tr>}
       </tbody></table></div>
       <footer className="flex items-center justify-between border-t px-3 py-2 text-xs text-muted-foreground"><span>{data?.total ?? '—'} materials</span><div className="flex items-center gap-2"><Button variant="outline" size="sm" disabled={page <= 1} onClick={() => setPage((value) => value - 1)}>Previous</Button><span className="num">Page {page}{data ? ` / ${Math.max(1, Math.ceil(data.total / data.limit))}` : ''}</span><Button variant="outline" size="sm" disabled={!data || page * data.limit >= data.total} onClick={() => setPage((value) => value + 1)}>Next</Button></div></footer>

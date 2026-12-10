@@ -4,7 +4,9 @@ import type { ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import {
   CalendarDays,
+  Check,
   Clock3,
+  Copy,
   MapPin,
   MessageSquareText,
   PackageCheck,
@@ -77,11 +79,15 @@ type Row = {
     assignedAt?: string;
     notes?: string;
   };
-  totals?: { netWeightGrams?: number; totalAmount?: number };
+  totals?: { netWeightGrams?: number; totalPieceCount?: number; totalAmount?: number };
   preparation?: { tools?: string[]; remarks?: string };
   closure?: { reason?: string; notes?: string };
   timestamps?: Record<string, string>;
   items?: Array<{
+    lineItemId?: string | null;
+    productId?: string | null;
+    isCustom?: boolean;
+    categoryName?: string | null;
     productName?: string;
     grossWeightGrams?: number;
     wastageGrams?: number;
@@ -93,7 +99,15 @@ type Row = {
     appliedUnitRatePaise?: number;
     amount?: number;
   }>;
+  reviewSnapshots?: Array<{
+    revisionVersion?: number;
+    summaryVersion?: number;
+    savedAt?: string;
+    totals?: { netWeightGrams?: number; totalPieceCount?: number; totalAmount?: number };
+    items?: Array<{ lineItemId?: string; productName?: string; unit?: string; pieceCount?: number; netWeightGrams?: number; amount?: number }>;
+  }>;
   settlementPreference?: string;
+  customerUpiId?: string | null;
 };
 type Data = {
   items: Row[];
@@ -338,6 +352,20 @@ export function PickupManagementScreen() {
     [loading, setLoading] = useState(false),
     [tick, setTick] = useState(0),
     [notice, setNotice] = useState("");
+  useEffect(() => {
+    const onRefresh = () => setTick((n) => n + 1);
+    const onVisible = () => {
+      if (document.visibilityState === "visible") setTick((n) => n + 1);
+    };
+    window.addEventListener("aslikaata:admin-refresh", onRefresh);
+    window.addEventListener("online", onRefresh);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      window.removeEventListener("aslikaata:admin-refresh", onRefresh);
+      window.removeEventListener("online", onRefresh);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, []);
   const [evidenceResult, setEvidenceResult] = useState<{ requestKey: string; items: Record<string, { customerPhotoCount: number; verifiedEmployeeLineCount: number; purchasedLineCount: number; evidenceStatus: string; applicabilityStatus: string }> }>({ requestKey: "", items: {} });
   const [selected, setSelected] = useState<Row | null>(null),
     [deepLinkOpened, setDeepLinkOpened] = useState(false),
@@ -352,6 +380,7 @@ export function PickupManagementScreen() {
   const [showDispatchTools, setShowDispatchTools] = useState(
     params.get("dispatchTools") === "1",
   );
+  const [copiedUpi, setCopiedUpi] = useState(false);
   const [assignOpen, setAssignOpen] = useState(false),
     [pickupId, setPickupId] = useState(""),
     [assignmentSearch, setAssignmentSearch] = useState(""),
@@ -625,6 +654,19 @@ export function PickupManagementScreen() {
     },
     [admin?.role],
   );
+  useEffect(() => {
+    const onPaymentDetailsChanged = (event: globalThis.Event) => {
+      const pickupId = (event as unknown as CustomEvent<{ pickupId?: string }>).detail?.pickupId;
+      if (!pickupId) return;
+      setTick((current) => current + 1);
+      if (selected?._id !== pickupId) return;
+      void adminApiClient.get<Row>(`/pickups/${encodeURIComponent(pickupId)}`).then((response) => {
+        if (response.success) setSelected((current) => current?._id === pickupId ? { ...current, ...response.data } : current);
+      });
+    };
+    window.addEventListener('aslikaata:pickup-payment-details-changed', onPaymentDetailsChanged);
+    return () => window.removeEventListener('aslikaata:pickup-payment-details-changed', onPaymentDetailsChanged);
+  }, [selected?._id]);
   useEffect(() => {
     const code = params.get("pickup");
     if (deepLinkOpened || !code || !visibleData?.items.length) return;
@@ -1192,9 +1234,15 @@ export function PickupManagementScreen() {
               <DetailSection title="Scrap selection" icon={<PackageCheck size={18} />}><div className="grid grid-cols-2 gap-3"><div className="rounded-lg bg-slate-50 p-3"><p className="text-xs text-slate-500">Pickup size</p><p className="mt-1 font-semibold">{selected.pickupSize || "Not recorded"}</p></div><div className="rounded-lg bg-slate-50 p-3"><p className="text-xs text-slate-500">Estimated weight</p><p className="mt-1 font-semibold">{selected.estimatedWeightSnapshot?.displayLabel || "Not recorded"}</p></div></div><div className="mt-4"><p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Customer-selected scrap types</p><div className="mt-2 flex flex-wrap gap-2">{scrapTypeChipData(selected).length ? scrapTypeChipData(selected).map((chip) => <span key={chip.key} className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-900">{chip.imageUrl ? <img src={chip.imageUrl} alt="" className="size-4 object-contain" /> : chip.fallbackEmoji || null}{chip.name}</span>) : <span className="text-sm text-slate-500">Not recorded</span>}</div></div></DetailSection>
               <DetailSection title="Assignment" icon={<Truck size={18} />}>{selected.assignment?.employeeProfileId ? <><div className="flex items-center gap-3"><div className="grid size-12 place-items-center overflow-hidden rounded-full bg-slate-100 font-bold text-slate-600">{selected.assignment.employeePhotoUrl ? <img src={selected.assignment.employeePhotoUrl} alt="" className="size-full object-cover" /> : initials(selected.assignment.employeeName)}</div><div><p className="font-semibold">{selected.assignment.employeeName || "Assigned employee"}</p><p className="text-xs text-slate-500">{selected.assignment.employeeCode || "Employee ID not recorded"}</p></div></div><dl className="mt-4 grid grid-cols-2 gap-4"><DetailField label="Employee contact">{selected.assignment.employeePhone || "Not recorded"}</DetailField><DetailField label="Vehicle">{[selected.assignment.vehicleType, selected.assignment.vehicleNumber].filter(Boolean).join(" · ") || "Not recorded"}</DetailField><DetailField label="Assigned at">{fmt(selected.assignment.assignedAt)}</DetailField><DetailField label="Assignment notes">{selected.assignment.notes || "Not recorded"}</DetailField></dl></> : <div className="rounded-lg bg-slate-50 p-4"><p className="font-medium">No employee assigned</p><p className="mt-1 text-sm text-slate-500">Assignment details will appear here after dispatch.</p></div>}</DetailSection>
               <DetailSection title="Pickup requirements" icon={<Wrench size={18} />}><dl className="grid gap-4 sm:grid-cols-2"><DetailField label="Tools requested">{selected.preparation?.tools?.length ? selected.preparation.tools.join(", ") : "None specified"}</DetailField><DetailField label="Customer notes" wide>{selected.preparation?.remarks || "None specified"}</DetailField></dl></DetailSection>
-              {selected.items?.length ? <DetailSection title="Collected products" icon={<PackageCheck size={18} />}><ul className="divide-y">{selected.items.map((item, index) => <li key={`${item.productName}-${index}`} className="flex flex-wrap justify-between gap-3 py-3 first:pt-0 last:pb-0"><div><p className="font-semibold">{item.productName || "Material"}</p><p className="mt-1 text-xs text-slate-500">{item.unit === "PIECE" || item.pricingModel?.includes("PIECE") ? (item.pieceCount == null ? "Piece count unavailable" : `${item.pieceCount} pcs`) : `Gross ${item.grossWeightGrams == null ? "not recorded" : `${item.grossWeightGrams / 1000} kg`} · Wastage ${item.wastageGrams == null ? "not recorded" : `${item.wastageGrams / 1000} kg`} · Net ${item.netWeightGrams == null ? "not recorded" : `${item.netWeightGrams / 1000} kg`}`} · {item.appliedUnitRatePaise != null ? `${cash(item.appliedUnitRatePaise)}/${item.unit === "PIECE" || item.pricingModel?.includes("PIECE") ? "piece" : "kg"}` : item.ratePerKgSnapshot == null ? "Rate unavailable" : `${cash(item.ratePerKgSnapshot)}/kg`}</p></div><div className="text-right"><p className="text-xs text-slate-500">Line amount</p><p className="font-semibold">{cash(item.amount)}</p></div></li>)}</ul><dl className="mt-4 grid grid-cols-2 gap-4 border-t pt-4"><DetailField label="Actual weight">{selected.timestamps?.measuredAt && selected.totals?.netWeightGrams != null ? `${selected.totals.netWeightGrams / 1000} kg` : "Not recorded"}</DetailField><DetailField label="Purchase amount">{selected.timestamps?.measuredAt ? cash(selected.totals?.totalAmount) : "Not recorded"}</DetailField></dl></DetailSection> : <DetailSection title="Collection" icon={<PackageCheck size={18} />}><dl className="grid grid-cols-2 gap-4"><DetailField label="Actual weight">{selected.timestamps?.measuredAt && selected.totals?.netWeightGrams != null ? `${selected.totals.netWeightGrams / 1000} kg` : pendingOrRecorded(undefined, !["COMPLETED", "CANCELLED", "FAILED"].includes(selected.status))}</DetailField><DetailField label="Purchase amount">{selected.timestamps?.measuredAt ? cash(selected.totals?.totalAmount) : "Not recorded"}</DetailField></dl></DetailSection>}
+              {selected.items?.length ? <DetailSection title="Collected products" icon={<PackageCheck size={18} />}><ul className="divide-y">{selected.items.map((item, index) => {
+                const isCustomItem = Boolean(item.isCustom ?? (item.productId === null || item.categoryName === "Others"));
+                const categoryLabel = item.categoryName || (isCustomItem ? "Others" : null);
+                const isPiece = item.unit === "PIECE" || item.pricingModel?.includes("PIECE");
+                return <li key={item.lineItemId || item.productId || `${item.productName}-${index}`} className="flex flex-wrap justify-between gap-3 py-3 first:pt-0 last:pb-0"><div><div className="flex flex-wrap items-center gap-2"><p className="font-semibold">{item.productName || "Material"}</p>{categoryLabel && <span className="rounded-full bg-[#EAF2ED] px-2 py-0.5 text-[11px] font-semibold text-[#1B5E3A]">{categoryLabel}</span>}</div><p className="mt-1 text-xs text-slate-500">{isPiece ? (item.pieceCount == null ? "Piece count unavailable" : `${item.pieceCount} pcs`) : `Gross ${item.grossWeightGrams == null ? "not recorded" : `${item.grossWeightGrams / 1000} kg`} · Wastage ${item.wastageGrams == null ? "not recorded" : `${item.wastageGrams / 1000} kg`} · Net ${item.netWeightGrams == null ? "not recorded" : `${item.netWeightGrams / 1000} kg`}`} · {item.appliedUnitRatePaise != null ? `${cash(item.appliedUnitRatePaise)}/${isPiece ? "piece" : "kg"}` : item.ratePerKgSnapshot == null ? "Rate unavailable" : `${cash(item.ratePerKgSnapshot)}/kg`}</p></div><div className="text-right"><p className="text-xs text-slate-500">Line amount</p><p className="font-semibold">{cash(item.amount)}</p></div></li>;
+              })}</ul><dl className="mt-4 grid grid-cols-2 gap-4 border-t pt-4 sm:grid-cols-3"><DetailField label="Actual weight">{selected.timestamps?.measuredAt && selected.totals?.netWeightGrams != null ? `${selected.totals.netWeightGrams / 1000} kg` : "Not recorded"}</DetailField>{selected.totals?.totalPieceCount ? <DetailField label="Total pieces">{selected.totals.totalPieceCount} pcs</DetailField> : null}<DetailField label="Purchase amount">{selected.timestamps?.measuredAt ? cash(selected.totals?.totalAmount) : "Not recorded"}</DetailField></dl></DetailSection> : <DetailSection title="Collection" icon={<PackageCheck size={18} />}><dl className="grid grid-cols-2 gap-4"><DetailField label="Actual weight">{selected.timestamps?.measuredAt && selected.totals?.netWeightGrams != null ? `${selected.totals.netWeightGrams / 1000} kg` : pendingOrRecorded(undefined, !["COMPLETED", "CANCELLED", "FAILED"].includes(selected.status))}</DetailField><DetailField label="Purchase amount">{selected.timestamps?.measuredAt ? cash(selected.totals?.totalAmount) : "Not recorded"}</DetailField></dl></DetailSection>}
+              {selected.reviewSnapshots?.length ? <DetailSection title="Earlier collection reviews" icon={<Clock3 size={18} />}><div className="space-y-3">{selected.reviewSnapshots.map((snapshot, index) => <div key={`${snapshot.revisionVersion ?? index}-${snapshot.summaryVersion ?? index}`} className="rounded-xl border border-slate-200 bg-white p-3"><div className="flex flex-wrap items-center justify-between gap-2"><p className="text-sm font-semibold text-[#1B5E3A]">Review {snapshot.summaryVersion ?? index + 1} · revision {snapshot.revisionVersion ?? '—'}</p><p className="text-sm font-bold">{cash(snapshot.totals?.totalAmount)}</p></div><p className="mt-1 text-xs text-slate-600">{snapshot.items?.length ?? 0} lines · {((snapshot.totals?.netWeightGrams ?? 0) / 1000).toLocaleString('en-IN')} kg · {snapshot.totals?.totalPieceCount ?? 0} pcs</p><ul className="mt-2 divide-y border-t text-xs">{snapshot.items?.map((item, itemIndex) => <li key={item.lineItemId ?? itemIndex} className="flex justify-between gap-2 py-1.5"><span>{item.productName || 'Material'} · {item.unit === 'PIECE' ? `${item.pieceCount ?? 0} pcs` : `${((item.netWeightGrams ?? 0) / 1000).toLocaleString('en-IN')} kg`}</span><span className="font-semibold">{cash(item.amount)}</span></li>)}</ul></div>)}</div></DetailSection> : null}
               <PickupEvidenceDetailsSection key={selected._id} pickupId={selected._id} />
-              <DetailSection title="Payment and settlement"><p>{settlement ? `Settlement ${words(String(settlement.status))} · Payment ${words(String(settlement.payoutStatus || "Not recorded"))} · ${words(String(settlement.type))} · ${cash(Number(settlement.amount))} · Receipt: ${String(settlement.receiptNumber || "Not recorded")}` : "No authorized settlement record available."}</p><p className="mt-2 text-xs text-slate-500">Invoice: {invoice?.invoiceNumber || "Not recorded"}{invoice?.totalAmount != null ? ` · ${cash(invoice.totalAmount)}` : ""}{invoice?.issuedAt ? ` · Issued ${fmt(invoice.issuedAt)}` : ""}</p><p className="mt-1 text-xs text-slate-500">Requested method: {words(selected.settlementPreference)}. Payment status appears when a persisted settlement record is available.</p></DetailSection>
+              <DetailSection title="Payment and settlement"><p>Requested payment method: <strong>{words(String(selected.settlementPreference || "CASH"))}</strong></p>{selected.settlementPreference === "UPI" && <div className="mt-2 flex items-center justify-between gap-2 rounded-lg border bg-slate-50 p-2"><div className="min-w-0"><p className="text-xs text-slate-500">Customer UPI ID</p><p className="break-all font-semibold">{selected.customerUpiId || "Not available — customer update required"}</p></div>{selected.customerUpiId && <button type="button" aria-label={copiedUpi ? "UPI ID copied" : "Copy customer UPI ID"} className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-md px-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-50" onClick={() => { void navigator.clipboard.writeText(selected.customerUpiId!).then(() => { setCopiedUpi(true); window.setTimeout(() => setCopiedUpi(false), 1600); }); }}>{copiedUpi ? <Check size={15} /> : <Copy size={15} />}{copiedUpi ? "Copied" : "Copy"}</button>}</div>}<p className="mt-2">{settlement ? `Settlement ${words(String(settlement.status))} · Payment ${words(String(settlement.payoutStatus || "Not recorded"))} · ${words(String(settlement.type))} · ${cash(Number(settlement.amount))} · Receipt: ${String(settlement.receiptNumber || "Not recorded")}` : "Payment status: No settlement record has been created."}</p><p className="mt-2 text-xs text-slate-500">Invoice: {invoice?.invoiceNumber || "Not recorded"}{invoice?.totalAmount != null ? ` · ${cash(invoice.totalAmount)}` : ""}{invoice?.issuedAt ? ` · Issued ${fmt(invoice.issuedAt)}` : ""}</p></DetailSection>
               <DetailSection title="Activity" icon={<MessageSquareText size={18} />}>{events.length ? <ol className="space-y-4 border-l border-slate-200 pl-4">{events.map((e) => <li key={e._id} className="relative"><span className="absolute -left-[21px] top-1 size-2.5 rounded-full bg-[#1B5E3A] ring-4 ring-white" /><p className="font-semibold">{e.displayTitle || statusLabel(e.toStatus) || words(e.eventType)}</p><p className="text-xs text-slate-500">{fmt(e.occurredAt)}{e.actor?.name || e.actor?.role || e.actorRole ? ` · ${e.actor?.name || e.actor?.role || e.actorRole}` : ""}</p>{(e.displayDescription || e.payload?.reason || e.payload?.notes) && <p className="mt-1 text-sm text-slate-600">{e.displayDescription || e.payload?.reason || e.payload?.notes}</p>}</li>)}</ol> : <p className="text-sm text-slate-500">No recorded activity.</p>}<div className="mt-4 border-t pt-3 text-xs text-slate-500">Completion verification: {selected.timestamps?.otpVerifiedAt ? `Verified · ${fmt(selected.timestamps.otpVerifiedAt)}` : "Not recorded"} · Completed: {fmt(selected.timestamps?.completedAt)}</div></DetailSection>
               {selected.closure?.reason && <DetailSection title="Closure"><p className="font-medium">{selected.closure.reason}</p>{selected.closure.notes && <p className="mt-1 text-sm text-slate-600">{selected.closure.notes}</p>}</DetailSection>}
               {canWrite && ["REQUESTED", "SCHEDULED", "ASSIGNED", "ON_THE_WAY", "ARRIVED"].includes(selected.status) && <DetailSection title="Pickup actions"><button className="rounded-lg border border-red-200 px-3 py-2 text-xs font-semibold text-red-700 hover:bg-red-50" onClick={() => setCancelReason("Customer request")}>Cancel pickup</button>{cancelReason && <div className="mt-3"><select aria-label="Cancellation reason" className={input} value={cancelReason} onChange={(e) => setCancelReason(e.target.value)}>{["Customer request", "Duplicate request", "Address inaccessible", "Outside service area", "Unable to fulfill", "Other"].map((x) => <option key={x}>{x}</option>)}</select><textarea aria-label="Cancellation remarks" className={input + " mt-2 block w-full"} maxLength={300} placeholder="Remarks" value={cancelRemarks} onChange={(e) => setCancelRemarks(e.target.value)} /><button disabled={busy} className="mt-2 rounded bg-red-700 px-3 py-2 text-white" onClick={() => void cancel()}>Confirm cancellation</button></div>}</DetailSection>}

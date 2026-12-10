@@ -56,11 +56,16 @@ interface CustomerPhotoItem {
 
 interface EmployeeLineItem {
   lineItemId: string;
-  productId: string;
+  productId?: string | null;
+  isCustom?: boolean;
+  categoryName?: string | null;
   productName: string;
   unit: string;
   netWeightGrams: number;
   pieceCount: number;
+  pieceIds?: string[];
+  pieceEvidence?: Array<{ pieceId: string; pieceNumber: number; evidenceId: string | null; status: string;
+    capturingEmployeeId: string | null; verifiedAt: string | null; mediaPath: string | null }>;
   ratePerKgSnapshot: number;
   appliedUnitRatePaise: number;
   amount: number;
@@ -170,6 +175,15 @@ export const PickupEvidenceDetailsSection: React.FC<{ pickupId: string }> = ({ p
             nextUrls[l.activeEvidence.evidenceId] = url;
           }
         }),
+        ...lines.flatMap((line) => (line.pieceEvidence || []).map(async (piece) => {
+          if (!piece.mediaPath || !piece.evidenceId) return;
+          const blob = await adminApiClient.getBlob(piece.mediaPath);
+          if (blob) {
+            const url = URL.createObjectURL(blob);
+            objectUrlsRef.current.push(url);
+            nextUrls[piece.evidenceId] = url;
+          }
+        })),
       ]);
       setMediaUrls(nextUrls);
     } catch {
@@ -211,26 +225,32 @@ export const PickupEvidenceDetailsSection: React.FC<{ pickupId: string }> = ({ p
     setViewer({ items, index: startIndex });
   };
 
-  const openEmployeeViewer = (lineId: string) => {
-    const covered = empLines.filter((l) => l.activeEvidence && mediaUrls[l.activeEvidence.evidenceId]);
-    const items: ViewerPhotoItem[] = covered.map((l) => ({
-      id: l.activeEvidence!.evidenceId,
+  const openEmployeeViewer = (lineId: string, evidenceId?: string) => {
+    const covered: Array<{ line: EmployeeLineItem; evidence: { evidenceId: string; status: string; capturingEmployeeId: string | null; verifiedAt: string | null }; title: string }> = empLines.flatMap((line) => line.pieceEvidence?.length
+      ? line.pieceEvidence.filter((piece) => piece.evidenceId && mediaUrls[piece.evidenceId]).map((piece) => ({ line,
+          evidence: { evidenceId: piece.evidenceId!, status: piece.status, capturingEmployeeId: piece.capturingEmployeeId, verifiedAt: piece.verifiedAt },
+          title: `${line.productName} · Piece ${piece.pieceNumber}` }))
+      : line.activeEvidence && mediaUrls[line.activeEvidence.evidenceId]
+        ? [{ line, evidence: { evidenceId: line.activeEvidence.evidenceId, status: line.activeEvidence.status,
+            capturingEmployeeId: line.activeEvidence.capturingEmployeeId, verifiedAt: line.activeEvidence.verifiedAt ?? null }, title: line.productName }] : []);
+    const items: ViewerPhotoItem[] = covered.map(({ line: l, evidence, title }) => ({
+      id: evidence.evidenceId!,
       sourceLabel: 'Employee Purchase Evidence',
-      title: l.productName,
+      title,
       subtitle: `Line ${l.lineItemId.slice(0, 8)}`,
-      objectUrl: mediaUrls[l.activeEvidence!.evidenceId] || null,
-      status: l.activeEvidence!.status,
+      objectUrl: mediaUrls[evidence.evidenceId!] || null,
+      status: evidence.status,
       metadata: [
         { label: 'Source', value: 'EMPLOYEE_CAMERA (Mandatory)' },
         { label: 'Pickup', value: summary?.pickupCode || pickupId },
         { label: 'Weight / Qty', value: l.unit === 'KG' ? `${(l.netWeightGrams / 1000).toFixed(2)} kg` : `${l.pieceCount} pcs` },
         { label: 'Amount', value: `₹${(l.amount / 100).toFixed(2)}` },
-        { label: 'Status', value: l.activeEvidence!.status },
-        { label: 'Capturing Employee', value: l.activeEvidence!.capturingEmployeeId },
-        { label: 'Verified At', value: l.activeEvidence!.verifiedAt ? new Date(l.activeEvidence!.verifiedAt).toLocaleString('en-IN') : 'Not Available' },
+        { label: 'Status', value: evidence.status },
+        { label: 'Capturing Employee', value: evidence.capturingEmployeeId || 'Not Available' },
+        { label: 'Verified At', value: evidence.verifiedAt ? new Date(evidence.verifiedAt).toLocaleString('en-IN') : 'Not Available' },
       ],
     }));
-    const idx = Math.max(0, covered.findIndex((l) => l.lineItemId === lineId));
+    const idx = Math.max(0, covered.findIndex(({ line, evidence }) => line.lineItemId === lineId && (!evidenceId || evidence.evidenceId === evidenceId)));
     if (items.length > 0) setViewer({ items, index: idx });
   };
 
@@ -307,6 +327,11 @@ export const PickupEvidenceDetailsSection: React.FC<{ pickupId: string }> = ({ p
           <strong className="text-sm text-[#1B5E3A]">
             {summary.verifiedEmployeeLineCount}/{summary.purchasedLineCount}
           </strong>
+          {summary.finalizedEmployeeEvidenceCount > 0 && (
+            <span className="text-[10px] text-slate-500 block">
+              {summary.finalizedEmployeeEvidenceCount} finalized photo{summary.finalizedEmployeeEvidenceCount === 1 ? '' : 's'}
+            </span>
+          )}
         </div>
         <div className="rounded-xl border border-slate-200 bg-slate-50 p-2.5">
           <span className="text-[11px] text-slate-500 block">Coverage</span>
@@ -402,10 +427,18 @@ export const PickupEvidenceDetailsSection: React.FC<{ pickupId: string }> = ({ p
                 {empLines.map((line) => (
                   <div
                     key={line.lineItemId}
-                    className="flex items-center justify-between gap-3 rounded-lg border border-slate-200 p-2.5 text-xs"
+                    className="rounded-lg border border-slate-200 p-2.5 text-xs"
                   >
+                    <div className="flex items-center justify-between gap-3">
                     <div className="min-w-0">
-                      <p className="font-bold text-slate-900 truncate">{line.productName}</p>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <p className="font-bold text-slate-900 truncate">{line.productName}</p>
+                        {(line.isCustom || line.productId === null || line.categoryName === 'Others') && (
+                          <span className="rounded-full bg-[#EAF2ED] px-2 py-0.5 text-[10px] font-semibold text-[#1B5E3A]">
+                            {line.categoryName || 'Others'}
+                          </span>
+                        )}
+                      </div>
                       <p className="text-[11px] text-slate-500">
                         {line.unit === 'KG' ? `${(line.netWeightGrams / 1000).toFixed(2)} kg` : `${line.pieceCount} pcs`} · ₹
                         {(line.amount / 100).toFixed(2)}
@@ -440,6 +473,22 @@ export const PickupEvidenceDetailsSection: React.FC<{ pickupId: string }> = ({ p
                         </button>
                       )}
                     </div>
+                    </div>
+                    {line.unit === 'PIECE' && !!line.pieceEvidence?.length && (
+                      <div className="mt-2 grid grid-cols-3 gap-2 border-t border-slate-100 pt-2">
+                        {line.pieceEvidence.map((piece) => (
+                          <button key={piece.pieceId} type="button" disabled={!piece.evidenceId || !mediaUrls[piece.evidenceId]}
+                            onClick={() => openEmployeeViewer(line.lineItemId, piece.evidenceId || undefined)}
+                            className="overflow-hidden rounded-lg border border-slate-200 bg-slate-50 text-left disabled:cursor-default">
+                            {piece.evidenceId && mediaUrls[piece.evidenceId] ? (
+                              /* eslint-disable-next-line @next/next/no-img-element */
+                              <img src={mediaUrls[piece.evidenceId]} alt={`${line.productName} piece ${piece.pieceNumber}`} className="aspect-square w-full object-cover" />
+                            ) : <div className="flex aspect-square items-center justify-center text-slate-400"><ImageOff size={18} /></div>}
+                            <span className="block px-1.5 py-1 text-[10px] font-semibold">Piece {piece.pieceNumber} · {piece.status}</span>
+                          </button>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 ))}
               </div>

@@ -175,8 +175,13 @@ export const AdminNavProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         },
       });
 
+      let hasConnectedOnce = false;
       socket.on('connect', () => {
         setIsBackendConnected(true);
+        if (hasConnectedOnce) {
+          window.dispatchEvent(new CustomEvent('aslikaata:admin-refresh', { detail: { reason: 'socket_reconnect' } }));
+        }
+        hasConnectedOnce = true;
       });
 
       socket.on('disconnect', () => {
@@ -219,6 +224,23 @@ export const AdminNavProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       socket.on('pickup.unassigned_alert', () => {
         setUnassignedEventTick((c) => c + 1);
       });
+      socket.on('pickup.payment_details_changed', (payload: { pickupId?: string }) => {
+        window.dispatchEvent(new CustomEvent('aslikaata:pickup-payment-details-changed', { detail: { pickupId: payload?.pickupId } }));
+        window.dispatchEvent(new CustomEvent('aslikaata:admin-refresh', { detail: { pickupId: payload?.pickupId } }));
+      });
+      const onAdminPickupSync = (payload: { pickupId?: string }) => {
+        window.dispatchEvent(new CustomEvent('aslikaata:admin-refresh', { detail: { pickupId: payload?.pickupId } }));
+      };
+      socket.on('pickup.created', onAdminPickupSync);
+      socket.on('pickup.requested', onAdminPickupSync);
+      socket.on('pickup.assigned', onAdminPickupSync);
+      socket.on('pickup.status_changed', onAdminPickupSync);
+      socket.on('pickup.completed', onAdminPickupSync);
+      socket.on('pickup.activity', onAdminPickupSync);
+      socket.on('summary.ready', onAdminPickupSync);
+      socket.on('otp.verified', onAdminPickupSync);
+      socket.on('settlement.completed', onAdminPickupSync);
+      socket.on('employee.duty_changed', onAdminPickupSync);
     } catch {
       void Promise.resolve().then(() => setIsBackendConnected(false));
     }
